@@ -33,12 +33,14 @@ let open = 0;
 export async function startPortal({ env = {}, fetch } = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'partners-test-'));
   const fullEnv = { PARTNERS_DATA_DIR: dir, ...allOn(), ...env };
-  // MySQL has one test database: a second portal started while one is open (a few tests do) gets its own SQLite in
-  // memory, so it does not empty the first one's tables.
-  const db = await createDb(open > 0 ? { dialect: 'sqlite', file: ':memory:' } : dbConfig());
+  // A second portal started while one is open (a few tests do) gets its own database (MySQL: DB_NAME_2), so it does not
+  // empty the first one's tables.
+  const cfg = dbConfig();
+  if (cfg.dialect === 'mysql' && open > 0) cfg.database = process.env.DB_NAME_2;
+  const db = await createDb(cfg);
   open++;
   if (db.dialect === 'mysql') {
-    if (!/_test$/.test(process.env.DB_NAME ?? '')) throw new Error('TEST_DB=mysql needs a database whose name ends in _test (it is emptied).');
+    if (!/_test$/.test(cfg.database ?? '')) throw new Error('TEST_DB=mysql needs databases whose names end in _test (DB_NAME, DB_NAME_2; they are emptied).');
     for (const row of await db.all('SHOW TABLES')) await db.exec(`DROP TABLE \`${Object.values(row)[0]}\``);
   }
   const config = configFromEnv(fullEnv);
