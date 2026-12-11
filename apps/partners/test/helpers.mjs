@@ -29,10 +29,14 @@ export const allOn = (extra = {}) => ({ ...Object.fromEntries(allModules.filter(
  * Starts a portal. env: switches and settings (SERVICE_KEY_COM, ...). fetch: stand-in for calls to other services
  * ((url, init) => Response). Returns helpers; call close() at the end.
  */
+let open = 0;
 export async function startPortal({ env = {}, fetch } = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'partners-test-'));
   const fullEnv = { PARTNERS_DATA_DIR: dir, ...allOn(), ...env };
-  const db = await createDb(dbConfig());
+  // MySQL has one test database: a second portal started while one is open (a few tests do) gets its own SQLite in
+  // memory, so it does not empty the first one's tables.
+  const db = await createDb(open > 0 ? { dialect: 'sqlite', file: ':memory:' } : dbConfig());
+  open++;
   if (db.dialect === 'mysql') {
     if (!/_test$/.test(process.env.DB_NAME ?? '')) throw new Error('TEST_DB=mysql needs a database whose name ends in _test (it is emptied).');
     for (const row of await db.all('SHOW TABLES')) await db.exec(`DROP TABLE \`${Object.values(row)[0]}\``);
@@ -107,6 +111,7 @@ export async function startPortal({ env = {}, fetch } = {}) {
     return row ? { ...row, detail: row.detail ? JSON.parse(row.detail) : null } : null;
   }
   async function close() {
+    open--;
     await new Promise((ok) => server.close(ok));
     await db.close();
     await rm(dir, { recursive: true, force: true });
