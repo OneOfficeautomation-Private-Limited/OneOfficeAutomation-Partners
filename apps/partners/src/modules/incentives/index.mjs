@@ -42,7 +42,7 @@ export const incentivesModule = {
         status: "str:20!='submitted'", reason: 'str:500', submitted_by: 'ref', decided_by: 'ref', decided_at: 'time', created_at: 'time!',
       }, { indexes: [['company_id'], ['status']] }),
       table('incentives_statements', {
-        id: 'id', company_id: 'ref!', period_from: 'str:7!', period_to: 'str:7!', totals: 'json', lines: 'json', note: 'str:500', created_by: 'ref', created_at: 'time!',
+        id: 'id', company_id: 'ref!', period_from: 'str:7!', period_to: 'str:7!', totals: 'json', entries_json: 'json', note: 'str:500', created_by: 'ref', created_at: 'time!',
       }, { indexes: [['company_id']] }),
     ],
   }],
@@ -147,7 +147,7 @@ ${manage ? html`<details><summary>Make a statement</summary>${form(ctx, '/staff/
       const from = String(req.body.from ?? ''); const to = String(req.body.to ?? '');
       if (!company || !PERIOD_RE.test(from) || !PERIOD_RE.test(to) || from > to) return ctx.redirect('/staff/incentives', 'Give the company and the months (from before to).', 'error');
       const lines = await db.all('SELECT id, period, kind, kind_other, amount_cents, currency, currency_other, note FROM incentives_entries WHERE company_id = ? AND period >= ? AND period <= ? ORDER BY period, id', [company.id, from, to]);
-      const row = { company_id: company.id, period_from: from, period_to: to, totals: JSON.stringify(await totals(S, company.id, from, to)), lines: JSON.stringify(lines), note: str(req.body.note, 500) || null, created_by: ctx.user.id, created_at: now() };
+      const row = { company_id: company.id, period_from: from, period_to: to, totals: JSON.stringify(await totals(S, company.id, from, to)), entries_json: JSON.stringify(lines), note: str(req.body.note, 500) || null, created_by: ctx.user.id, created_at: now() };
       const id = await db.insert('incentives_statements', row);
       await ctx.audit('statement.create', 'statement', id, { company: company.id, from, to, totals: row.totals });
       await S.events.emit('incentives.statement_made', { statement_id: id, company_id: company.id, from, to, totals: JSON.parse(row.totals) });
@@ -156,7 +156,7 @@ ${manage ? html`<details><summary>Make a statement</summary>${form(ctx, '/staff/
 
     const statementPage = async (ctx, s, back) => {
       const kl = await kindLabel();
-      const lines = parseJson(s.lines, []);
+      const lines = parseJson(s.entries_json, []);
       const company = await S.module('orgs').company(S, s.company_id);
       if (wantsCsv(ctx.req)) return sendCsv(ctx.res, `statement-${s.id}`, lines, [['Month', (e) => e.period], ['Kind', kl], ['Amount', (e) => (Number(e.amount_cents) / 100).toFixed(2)], ['Currency', curOf], ['Note', (e) => e.note]]);
       render(ctx, {
