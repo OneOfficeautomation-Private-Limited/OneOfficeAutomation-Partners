@@ -10,6 +10,14 @@ import { teamModule } from './team/index.mjs';
 import { onboardingModule } from './onboarding/index.mjs';
 import { dealsModule } from './deals/index.mjs';
 import { customersModule } from './customers/index.mjs';
+import { levelsModule } from './levels/index.mjs';
+import { incentivesModule } from './incentives/index.mjs';
+import { enablementModule } from './enablement/index.mjs';
+import { libraryModule } from './library/index.mjs';
+import { newsModule } from './news/index.mjs';
+import { complianceModule } from './compliance/index.mjs';
+import { reportsModule } from './reports/index.mjs';
+import { integrationsModule } from './integrations/index.mjs';
 
 // Single sign-on first: when it is on, its routes answer /signin and the password pages before accounts does.
 // A person made by their first sign-in is announced (person.created); the team module links them to their invitation.
@@ -23,6 +31,8 @@ const adminCore = { ...adminModule, core: true };
 export const allModules = [
   ssoModule, partnerContextModule, accountsModule, homeModule,
   orgsModule, teamModule, onboardingModule, dealsModule, customersModule,
+  enablementModule, levelsModule, incentivesModule, libraryModule, newsModule, complianceModule, reportsModule,
+  integrationsModule,
   adminCore,
 ];
 

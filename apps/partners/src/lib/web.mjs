@@ -78,3 +78,6 @@ export function countryCode(text, list) {
   const hits = list.filter((c) => c.label.toLowerCase() === t.toLowerCase());
   return (hits.find((c) => !HISTORIC.has(c.value)) ?? hits[0])?.value ?? null;
 }
+
+/** The currencies list (several modules use it; each declares it so it exists while any of them is on). */
+export const CURRENCIES_LIST = { name: 'currencies', label: 'Currencies', items: [{ code: 'USD', label: 'US dollar (USD)' }, { code: 'EUR', label: 'Euro (EUR)' }, { code: 'GBP', label: 'Pound sterling (GBP)' }, { code: 'INR', label: 'Indian rupee (INR)' }, { code: 'AED', label: 'UAE dirham (AED)' }, { code: 'other', label: 'Other' }] };

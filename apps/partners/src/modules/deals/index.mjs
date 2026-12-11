@@ -12,7 +12,7 @@ import { form, input, button, textarea, table as grid, when, heroSlim, countryNa
 import { sendCsv } from '../../lib/csv.mjs';
 import { changes } from '../../lib/audit.mjs';
 import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu } from '../../lib/people.mjs';
-import { wantsCsv, today, addDays, listChoice, listValue, listLabel, num, staffWith, countryCode } from '../../lib/web.mjs';
+import { wantsCsv, today, addDays, listChoice, listValue, listLabel, num, staffWith, countryCode, CURRENCIES_LIST } from '../../lib/web.mjs';
 import { csvLink, statusBadge, filters, stats as statTiles } from '../../lib/look.mjs';
 
 export const STATUSES = ['submitted', 'approved', 'declined', 'won', 'lost', 'expired'];
@@ -100,7 +100,7 @@ export const dealsModule = {
   ],
   lists: [
     { name: 'deal_stages', label: 'Deal stages', items: [{ code: 'qualify', label: 'Qualifying' }, { code: 'demo', label: 'Demo or trial' }, { code: 'proposal', label: 'Proposal' }, { code: 'negotiation', label: 'Negotiation' }, { code: 'other', label: 'Other' }] },
-    { name: 'currencies', label: 'Currencies', items: [{ code: 'USD', label: 'US dollar (USD)' }, { code: 'EUR', label: 'Euro (EUR)' }, { code: 'GBP', label: 'Pound sterling (GBP)' }, { code: 'INR', label: 'Indian rupee (INR)' }, { code: 'AED', label: 'UAE dirham (AED)' }, { code: 'other', label: 'Other' }] },
+    CURRENCIES_LIST,
   ],
   templates: [
     { key: 'deals.registered', label: 'Deal registered (to the partner team)', subject: 'Deal to review: {{customer}} from {{company}}', body: '{{company}} registered a deal with {{customer}}.{{clash}}\nReview it: {{site}}/staff/deals/{{id}}\n' },
