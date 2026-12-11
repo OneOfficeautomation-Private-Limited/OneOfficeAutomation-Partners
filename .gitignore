@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tgz
+.env
+.env.*
+!.env.example
+*.log
+
+# partners portal: local database and uploads
+apps/partners/data/

@@ -1,0 +1,17 @@
+{
+  "name": "@ooa-portals/partners",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Partners portal: the partner programme: partner companies, their people, deal registration, levels, incentives and enablement",
+  "type": "module",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@ooa-portals/portal-core": "0.1.0"
+  }
+}
