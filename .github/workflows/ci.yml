@@ -48,6 +48,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: A second test database (tests that open two portals at once)
+        run: mysql -h 127.0.0.1 -uroot -pci-root-only -e "CREATE DATABASE ooa_partners_b_test; GRANT ALL ON ooa_partners_b_test.* TO 'ooa_partners'@'%';"
       - name: Tests on MySQL
         env:
           TEST_DB: mysql
@@ -56,4 +58,5 @@ jobs:
           DB_USER: ooa_partners
           DB_PASSWORD: ci-only
           DB_NAME: ooa_partners_test
+          DB_NAME_2: ooa_partners_b_test
         run: npm test --workspace apps/partners && npm test --workspace packages/portal-core
