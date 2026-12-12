@@ -1,0 +1,400 @@
+{
+  "roles": [
+    {
+      "code": "member",
+      "name": "Member",
+      "shared": "member",
+      "grants": {}
+    },
+    {
+      "code": "channel_sales",
+      "name": "Channel sales",
+      "shared": "staff",
+      "grants": {
+        "partners.staff": "all",
+        "orgs.view": "all",
+        "team.view": "all",
+        "onboarding.view": "all",
+        "deals.view": "all",
+        "deals.decide": "all",
+        "customers.view": "all",
+        "enablement.view": "all",
+        "levels.view": "all",
+        "news.requests": "all",
+        "reports.view": "all"
+      }
+    },
+    {
+      "code": "finance",
+      "name": "Finance",
+      "shared": "staff",
+      "grants": {
+        "partners.staff": "all",
+        "orgs.view": "all",
+        "team.view": "all",
+        "deals.view": "all",
+        "customers.view": "all",
+        "levels.view": "all",
+        "incentives.view": "all",
+        "incentives.manage": "all",
+        "compliance.view": "all",
+        "compliance.manage": "all",
+        "reports.view": "all"
+      }
+    },
+    {
+      "code": "partner_manager",
+      "name": "Partner manager",
+      "shared": "staff",
+      "grants": {
+        "partners.staff": "all",
+        "orgs.view": "all",
+        "orgs.manage": "all",
+        "team.view": "all",
+        "team.manage": "all",
+        "onboarding.view": "all",
+        "onboarding.manage": "all",
+        "deals.view": "all",
+        "deals.decide": "all",
+        "customers.view": "all",
+        "enablement.view": "all",
+        "enablement.manage": "all",
+        "levels.view": "all",
+        "levels.manage": "all",
+        "incentives.view": "all",
+        "library.manage": "all",
+        "news.manage": "all",
+        "news.requests": "all",
+        "compliance.view": "all",
+        "compliance.manage": "all",
+        "reports.view": "all"
+      }
+    },
+    {
+      "code": "readonly",
+      "name": "Read-only",
+      "shared": "staff",
+      "grants": {
+        "partners.staff": "all",
+        "orgs.view": "all",
+        "team.view": "all",
+        "onboarding.view": "all",
+        "deals.view": "all",
+        "customers.view": "all",
+        "enablement.view": "all",
+        "levels.view": "all",
+        "incentives.view": "all",
+        "compliance.view": "all",
+        "reports.view": "all"
+      }
+    },
+    {
+      "code": "admin",
+      "name": "Administrator",
+      "shared": "portal_admin",
+      "grants": {
+        "users.approve": "all",
+        "users.manage": "all",
+        "partners.staff": "all",
+        "orgs.view": "all",
+        "orgs.manage": "all",
+        "team.view": "all",
+        "team.manage": "all",
+        "team.staff": "all",
+        "onboarding.view": "all",
+        "onboarding.manage": "all",
+        "deals.view": "all",
+        "deals.decide": "all",
+        "customers.view": "all",
+        "enablement.view": "all",
+        "enablement.manage": "all",
+        "levels.view": "all",
+        "levels.manage": "all",
+        "incentives.view": "all",
+        "incentives.manage": "all",
+        "library.manage": "all",
+        "news.manage": "all",
+        "news.requests": "all",
+        "compliance.view": "all",
+        "compliance.manage": "all",
+        "reports.view": "all",
+        "integrations.manage": "all",
+        "admin.settings": "all",
+        "admin.lists": "all",
+        "admin.roles": "all",
+        "admin.modules": "all",
+        "audit.view": "all",
+        "mail.manage": "all",
+        "access.view": "all"
+      }
+    }
+  ],
+  "permissions": [
+    {
+      "key": "compliance.manage",
+      "label": "Add and replace compliance documents",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "compliance.view",
+      "label": "See the compliance documents of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "customers.view",
+      "label": "See the customers of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "deals.decide",
+      "label": "Approve and decline deals, mark them won or lost",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "deals.view",
+      "label": "See the deals of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "enablement.manage",
+      "label": "Change courses and record certificates",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "enablement.view",
+      "label": "See the certificates of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "incentives.manage",
+      "label": "Add incentive records, decide claims, make statements",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "incentives.view",
+      "label": "See incentives, claims and statements of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "levels.manage",
+      "label": "Change level rules and decide level reviews",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "levels.view",
+      "label": "See level rules and reviews",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "library.manage",
+      "label": "Add and change library files",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "news.manage",
+      "label": "Write announcements to partners",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "news.requests",
+      "label": "Answer requests from partners",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "onboarding.manage",
+      "label": "Review, approve and decline partner applications; change the partner agreement",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "onboarding.view",
+      "label": "See partner applications",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "orgs.manage",
+      "label": "Add and change partner companies, their status and listing",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "orgs.view",
+      "label": "See all partner companies",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "partners.staff",
+      "label": "Works on the partner team (staff pages)",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "reports.view",
+      "label": "See the partner reports",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "team.manage",
+      "label": "Invite and remove partner people",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "team.staff",
+      "label": "Give and take the staff roles of the partner team",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "team.view",
+      "label": "See the people of every partner company",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "users.approve",
+      "label": "Approve sign-ups and place people in organisations",
+      "group": "People",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "users.manage",
+      "label": "Add, change and switch off people, give roles",
+      "group": "People",
+      "scopes": [
+        "company",
+        "partner",
+        "all"
+      ]
+    },
+    {
+      "key": "access.view",
+      "label": "See who has access and the permission table",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "admin.lists",
+      "label": "Change lists",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "admin.modules",
+      "label": "Switch parts on and off",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "admin.roles",
+      "label": "Change roles and permissions",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "admin.settings",
+      "label": "Change settings",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "audit.view",
+      "label": "Read the audit log",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "integrations.manage",
+      "label": "Change webhooks and API keys",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "mail.manage",
+      "label": "Change mail texts, see the outbox",
+      "group": "Setup",
+      "scopes": [
+        "all"
+      ]
+    }
+  ]
+}
