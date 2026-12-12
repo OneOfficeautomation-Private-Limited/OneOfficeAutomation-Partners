@@ -41,7 +41,7 @@ export const enablementModule = {
   ]),
   roles: staffRoles({ 'enablement.view': ['partner_manager', 'channel_sales', 'readonly'], 'enablement.manage': ['partner_manager'] }),
   counts,
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/learning', label: 'Learning', group: 'Grow', perm: 'enablement.view', order: 30 }]), ...partnerMenu(ctx, [{ href: '/learning', label: 'Learning', group: 'Grow', what: 'enablement', order: 30 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/learning', label: 'Learning', icon: 'book', group: 'Grow', perm: 'enablement.view', order: 30 }]), ...partnerMenu(ctx, [{ href: '/learning', label: 'Learning', icon: 'book', group: 'Grow', what: 'enablement', order: 30 }])],
   tiles: (ctx) => [
     has(ctx.user, 'enablement.view') && { href: '/staff/learning', icon: 'book', title: 'Courses and certificates', desc: 'Courses for partners and who is certified.' },
     ctx.partner && { href: '/learning', icon: 'book', title: 'Learning', desc: 'Courses and your team’s certificates.' },

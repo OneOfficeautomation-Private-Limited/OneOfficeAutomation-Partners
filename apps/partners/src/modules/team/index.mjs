@@ -3,16 +3,18 @@
 // (API 4.1); removing them takes it back (4.2). Without the key (SERVICE_KEY_COM) the invitation is recorded and the page
 // says to grant access on oneofficeautomation.com by hand. A person is linked to their invitation by e-mail address at
 // their first sign-in (event person.created) or their first page after it.
-import { html, field, select } from '@ooa-portals/portal-core/html.mjs';
+import { html, field, select, esc } from '@ooa-portals/portal-core/html.mjs';
 import { render, need, str, int, notFound, forbidden } from '@ooa-portals/portal-core/app.mjs';
 import { now, table } from '@ooa-portals/portal-core/db.mjs';
 import { has } from '@ooa-portals/portal-core/rbac.mjs';
 import { validEmail } from '@ooa-portals/portal-core/mail.mjs';
 import { form, input, button, table as grid, when, heroSlim } from '@ooa-portals/portal-core/ui.mjs';
 import { needService } from '../../lib/servicekeys.mjs';
+import { sharedRoleOf } from '@ooa-portals/portal-frame/roles.mjs';
+import { listState, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
 import { sendCsv } from '../../lib/csv.mjs';
 import { changes } from '../../lib/audit.mjs';
-import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu, partnerCan, PARTNER_ROLES, PARTNER_ROLE_CODES, partnerRoleLabel, STAFF_ROLES, STAFF_ROLE_CODES } from '../../lib/people.mjs';
+import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu, partnerCan, PARTNER_ROLES, PARTNER_ROLE_CODES, partnerRoleLabel, PARTNER_SHARED, STAFF_ROLES, STAFF_ROLE_CODES } from '../../lib/people.mjs';
 import { wantsCsv, apiError, callService, many } from '../../lib/web.mjs';
 import { csvLink, statusBadge, filters } from '../../lib/look.mjs';
 
@@ -169,7 +171,7 @@ export const teamModule = {
   // the interface (contract.md)
   membership, members, emails, invite, remove,
 
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/people', label: 'People', group: 'Partners', perm: 'team.view', order: 21 }]), ...partnerMenu(ctx, [{ href: '/team', label: 'Team', group: 'Company', what: 'team', order: 21 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/people', label: 'People', icon: 'users', group: 'Partners', perm: 'team.view', order: 21 }]), ...partnerMenu(ctx, [{ href: '/team', label: 'Team', icon: 'users', group: 'Company', what: 'team', order: 21 }])],
   tiles: (ctx) => [
     has(ctx.user, 'team.view') && { href: '/staff/people', icon: 'users', title: 'Partner people', desc: 'Everyone in every partner company, and their roles.' },
     ctx.partner && { href: '/team', icon: 'users', title: 'Your team', desc: 'The people of your company and their partner roles.' },
@@ -238,28 +240,48 @@ ${manage && company.status !== 'ended' ? inviteForm(ctx, `/staff/companies/${com
     });
 
     // ---------- staff ----------
+    // Partner people (page kit, look A): search, status / partner role / company filters, sort, grouped by status,
+    // numbered, paged in SQL.
     r.get(['/staff/people', '/staff/people.csv'], need('team.view'), async (req, res) => {
       const ctx = req.ctx;
-      const status = ['invited', 'active', 'removed'].includes(req.query.status) ? req.query.status : '';
-      const q = str(req.query.q, 100).toLowerCase().replace(/[%_\\]/g, '');
-      const where = ['1 = 1']; const args = [];
-      if (status) { where.push('status = ?'); args.push(status); }
-      if (q) { where.push('(LOWER(email) LIKE ? OR LOWER(name) LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
-      const rows = await db.all(`SELECT * FROM team_members WHERE ${where.join(' AND ')} ORDER BY email LIMIT 5000`, args);
       const names = new Map((await S.module('orgs').companies(S)).map((c) => [c.id, c.name]));
+      const STATUS = [{ value: 'invited', label: 'Invited' }, { value: 'active', label: 'Active' }, { value: 'removed', label: 'Removed' }];
+      const filters = [
+        { name: 'status', label: 'Status', options: STATUS },
+        { name: 'role', label: 'Partner role', options: PARTNER_ROLES.map(([value, label]) => ({ value, label })) },
+        { name: 'company', label: 'Company', options: [...names].map(([value, label]) => ({ value: String(value), label })) },
+      ];
+      const sort = { name: 'sort', label: 'Sort', options: [{ value: 'email', label: 'E-mail' }, { value: 'name', label: 'Name' }, { value: 'joined', label: 'Joined last' }] };
+      const ORDER = { email: 'email, id', name: 'name, email, id', joined: 'joined_at DESC, id DESC' };
+      const state = listState(req.query, { filters, sort });
+      const q = str(state.q, 100).toLowerCase().replace(/[%_\\]/g, '');
+      const where = ['1 = 1']; const args = [];
+      if (q) { where.push('(LOWER(email) LIKE ? OR LOWER(name) LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
+      if (state.filters.role) { where.push('role = ?'); args.push(state.filters.role); }
+      if (state.filters.company) { where.push('company_id = ?'); args.push(Number(state.filters.company)); }
+      const counts = await sqlCounts(db, { from: 'team_members', where, params: args, col: 'status' });
+      if (state.filters.status) { where.push('status = ?'); args.push(state.filters.status); }
       if (wantsCsv(req)) {
+        const rows = await db.all(`SELECT * FROM team_members WHERE ${where.join(' AND ')} ORDER BY ${ORDER[state.sort]} LIMIT 20000`, args);
         return sendCsv(res, 'partner-people', rows, [['Company', (m) => names.get(m.company_id)], ['Name', (m) => m.name], ['E-mail', (m) => m.email], ['Partner role', (m) => partnerRoleLabel(m.role)], ['Status', (m) => m.status], ['Joined', (m) => m.joined_at], ['Added', (m) => m.created_at]]);
       }
+      const result = await sqlPage(db, { from: 'team_members', where, params: args, order: ORDER[state.sort], state });
       render(ctx, {
         title: 'Partner people', wide: true,
-        hero: heroSlim({ crumbs: [['/', 'Home'], 'People'], title: 'Partner people', lead: 'Everyone in every partner company. Invite people on the company page.' }),
-        body: html`${filters('/staff/people', html`${input('q', q, { placeholder: 'Name or e-mail' })} ${select('status', [{ value: '', label: 'Any status' }, { value: 'invited', label: 'invited' }, { value: 'active', label: 'active' }, { value: 'removed', label: 'removed' }], status)}`)}
-<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [
-  { label: 'Person', cell: (m) => html`${m.name} <span class="muted small">${m.email}</span>` },
-  { label: 'Company', cell: (m) => html`<a href="/staff/companies/${m.company_id}">${names.get(m.company_id) ?? m.company_id}</a>` },
-  { label: 'Partner role', cell: (m) => partnerRoleLabel(m.role) }, { label: 'Status', cell: (m) => statusBadge(m.status) }, { label: 'Joined', cell: (m) => when(ctx, m.joined_at) },
-], { empty: 'Nobody yet.' })}`,
+        body: listPage(ctx, {
+          base: '/staff/people', eyebrow: 'Partners', title: 'Partner people', intro: 'Everyone in every partner company. Invite people on the company page.',
+          badges: [`${counts.active ?? 0} active`, `${counts.invited ?? 0} invited`], actions: cell(csvLink(ctx)),
+          search: { placeholder: 'Name or e-mail' }, filters, sort, state, result,
+          groups: [filterGroup('/staff/people', req.query, state, { label: 'Status', name: 'status', options: STATUS, counts })], groupsLabel: 'Status',
+          columns: [
+            { key: 'name', label: 'Person', width: 30, cls: 'wrap', html: (m) => cell(html`${m.name} <span class="muted small">${m.email}</span>`) },
+            { key: 'company_id', label: 'Company', width: 22, html: (m) => cell(html`<a href="/staff/companies/${m.company_id}">${names.get(m.company_id) ?? m.company_id}</a>`) },
+            { key: 'role', label: 'Partner role', width: 14, html: (m) => cell(html`${partnerRoleLabel(m.role)} <span class="ok-tag">${sharedRoleOf({ shared: PARTNER_SHARED[m.role] }).label}</span>`) },
+            { key: 'status', label: 'Status', width: 10, html: (m) => cell(statusBadge(m.status)) },
+            { key: 'joined_at', label: 'Joined', width: 12, html: (m) => cell(when(ctx, m.joined_at)) },
+          ],
+          empty: { title: 'Nobody yet.' },
+        }),
       });
     });
     r.post('/staff/companies/:id/team/invite', need('team.manage'), async (req, res) => {

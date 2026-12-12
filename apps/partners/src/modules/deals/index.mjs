@@ -3,13 +3,14 @@
 // days, setting deals.protection_days) or decline with a reason. Stages are data (list deal_stages, with Other); every
 // stage and status change is kept in the history. A daily job e-mails before the protection ends and marks deals expired.
 // A won deal becomes a customer: event deal.won (the customers module listens).
-import { html, field, select } from '@ooa-portals/portal-core/html.mjs';
+import { html, field, select, esc } from '@ooa-portals/portal-core/html.mjs';
 import { render, need, str, int, notFound } from '@ooa-portals/portal-core/app.mjs';
 import { now, table } from '@ooa-portals/portal-core/db.mjs';
 import { has } from '@ooa-portals/portal-core/rbac.mjs';
 import { validEmail } from '@ooa-portals/portal-core/mail.mjs';
 import { form, input, button, textarea, table as grid, when, heroSlim, countryName, countrySelect, countries } from '@ooa-portals/portal-core/ui.mjs';
 import { sendCsv } from '../../lib/csv.mjs';
+import { listState, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
 import { changes } from '../../lib/audit.mjs';
 import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu } from '../../lib/people.mjs';
 import { wantsCsv, today, addDays, listChoice, listValue, listLabel, num, staffWith, countryCode, CURRENCIES_LIST } from '../../lib/web.mjs';
@@ -110,7 +111,7 @@ export const dealsModule = {
   // the interface (contract.md)
   stats, list, domainOf,
 
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/deals', label: 'Deals', group: 'Sell', perm: 'deals.view', order: 22 }]), ...partnerMenu(ctx, [{ href: '/deals', label: 'Deals', group: 'Sell', what: 'deals', order: 22 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/deals', label: 'Deals', icon: 'handshake', group: 'Sell', perm: 'deals.view', order: 22 }]), ...partnerMenu(ctx, [{ href: '/deals', label: 'Deals', icon: 'handshake', group: 'Sell', what: 'deals', order: 22 }])],
   tiles: (ctx) => [
     has(ctx.user, 'deals.view') && { href: '/staff/deals', icon: 'flag', title: 'Deals', desc: 'Registrations to review, clashes, protection.' },
     ctx.partner && ['partner_admin', 'sales'].includes(ctx.partner.role) && { href: '/deals', icon: 'flag', title: 'Your deals', desc: 'Register a deal and see its protection.' },
@@ -203,29 +204,55 @@ ${staff && Number(d.clash) ? html`<dt>Clash</dt><dd>${statusBadge('flagged')} ${
     };
 
     // ---------- staff ----------
+    // The deal lists (page kit, look A): search, status / partner / stage / flagged filters, sort, grouped by status,
+    // numbered, paged in SQL. The partner's own list is the same with company_id fixed to their company.
+    const STATUS = STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }));
+    const DEAL_ORDER = { new: 'created_at DESC, id DESC', old: 'created_at, id', customer: 'customer_name, id', protected: 'protected_until, id' };
+    const dealSort = { name: 'sort', label: 'Sort', options: [{ value: 'new', label: 'Newest first' }, { value: 'old', label: 'Oldest first' }, { value: 'customer', label: 'Customer' }, { value: 'protected', label: 'Protection ends first' }] };
+    const dealList = async (req, { base, scope, scopeArgs, extraFilters = [], apply = () => {} }) => {
+      const stageItems = await S.lists.items('deal_stages', { all: true });
+      const filters = [{ name: 'status', label: 'Status', options: STATUS }, ...extraFilters, { name: 'stage', label: 'Stage', options: stageItems.map((s) => ({ value: s.code, label: s.label })) }];
+      const state = listState(req.query, { filters, sort: dealSort });
+      const q = str(state.q, 100).toLowerCase().replace(/[%_\\]/g, '');
+      const where = [...scope]; const args = [...scopeArgs];
+      if (q) { where.push('(LOWER(customer_name) LIKE ? OR LOWER(customer_domain) LIKE ? OR LOWER(contact_email) LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+      if (state.filters.stage) { where.push('stage = ?'); args.push(state.filters.stage); }
+      apply(state, where, args);
+      const counts = await sqlCounts(db, { from: 'deals_deals', where, params: args, col: 'status' });
+      if (state.filters.status) { where.push('status = ?'); args.push(state.filters.status); }
+      return { filters, state, where, args, counts, groups: [filterGroup(base, req.query, state, { label: 'Status', name: 'status', options: STATUS, counts })] };
+    };
     r.get(['/staff/deals', '/staff/deals.csv'], need('deals.view'), async (req, res) => {
       const ctx = req.ctx;
-      const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-      const company = int(req.query.company);
-      const flagged = req.query.flagged === '1';
-      const where = ['1 = 1']; const args = [];
-      if (status) { where.push('status = ?'); args.push(status); }
-      if (company) { where.push('company_id = ?'); args.push(company); }
-      if (flagged) where.push("clash = 1 AND status IN ('submitted', 'approved')");
-      const rows = await db.all(`SELECT * FROM deals_deals WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT 5000`, args);
       const names = await companyNames();
       const labels = await stageLabels();
-      if (wantsCsv(req)) return sendCsv(res, 'deals', rows, csvCols(names, labels));
+      const L = await dealList(req, {
+        base: '/staff/deals', scope: ['1 = 1'], scopeArgs: [],
+        extraFilters: [{ name: 'company', label: 'Partner', options: [...names].map(([value, label]) => ({ value: String(value), label })) }, { name: 'flagged', label: 'Flagged', options: [{ value: '1', label: 'Flagged only' }] }],
+        apply: (state, where, args) => {
+          if (state.filters.company) { where.push('company_id = ?'); args.push(Number(state.filters.company)); }
+          if (state.filters.flagged) where.push("clash = 1 AND status IN ('submitted', 'approved')");
+        },
+      });
+      if (wantsCsv(req)) return sendCsv(res, 'deals', await db.all(`SELECT * FROM deals_deals WHERE ${L.where.join(' AND ')} ORDER BY ${DEAL_ORDER[L.state.sort]} LIMIT 20000`, L.args), csvCols(names, labels));
+      const result = await sqlPage(db, { from: 'deals_deals', where: L.where, params: L.args, order: DEAL_ORDER[L.state.sort], state: L.state });
       render(ctx, {
         title: 'Deals', wide: true,
-        hero: heroSlim({ crumbs: [['/', 'Home'], 'Deals'], title: 'Deals', lead: 'Deal registrations of every partner. Flagged: another open deal has the same customer.' }),
-        body: html`${filters('/staff/deals', html`${select('status', [{ value: '', label: 'Any status' }, ...STATUSES.map((s) => ({ value: s, label: s }))], status)} ${select('company', [{ value: '', label: 'Any partner' }, ...[...names].map(([value, label]) => ({ value, label }))], company ?? '')} <label class="check"><input type="checkbox" name="flagged" value="1"${flagged ? html` checked` : ''}> Flagged only</label>`)}
-<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [
-  { label: 'Customer', cell: (d) => html`<a href="/staff/deals/${d.id}">${d.customer_name}</a>${Number(d.clash) && OPEN.includes(d.status) ? html` ${statusBadge('flagged')}` : ''}` },
-  { label: 'Partner', cell: (d) => names.get(d.company_id) ?? '' }, { label: 'Value', cell: valueOf, num: true }, { label: 'Stage', cell: stageOf(labels) },
-  { label: 'Status', cell: (d) => statusBadge(d.status) }, { label: 'Protected until', cell: (d) => d.protected_until ?? '' }, { label: 'Registered', cell: (d) => when(ctx, d.created_at) },
-], { empty: 'No deals.' })}`,
+        body: listPage(ctx, {
+          base: '/staff/deals', eyebrow: 'Sell', title: 'Deals', intro: 'Deal registrations of every partner. Flagged: another open deal has the same customer.',
+          badges: [`${L.counts.submitted ?? 0} waiting for review`], actions: cell(csvLink(ctx)),
+          search: { placeholder: 'Customer, domain or contact' }, filters: L.filters, sort: dealSort, state: L.state, result, groups: L.groups, groupsLabel: 'Status',
+          columns: [
+            { key: 'customer_name', label: 'Customer', width: 24, html: (d) => cell(html`<a href="/staff/deals/${d.id}">${d.customer_name}</a>${Number(d.clash) && OPEN.includes(d.status) ? html` ${statusBadge('flagged')}` : ''}`) },
+            { key: 'company_id', label: 'Partner', width: 16, html: (d) => cell(names.get(d.company_id) ?? '') },
+            { key: 'value', label: 'Value', width: 12, cls: 'num', html: (d) => cell(valueOf(d)) },
+            { key: 'stage', label: 'Stage', width: 12, html: (d) => cell(stageOf(labels)(d)) },
+            { key: 'status', label: 'Status', width: 10, html: (d) => cell(statusBadge(d.status)) },
+            { key: 'protected_until', label: 'Protected until', width: 12, html: (d) => cell(d.protected_until ?? '') },
+            { key: 'created_at', label: 'Registered', width: 10, html: (d) => cell(when(ctx, d.created_at)) },
+          ],
+          empty: { title: 'No deals.' },
+        }),
       });
     });
     r.get('/staff/deals/:id', need('deals.view'), async (req, res) => {
@@ -294,18 +321,31 @@ ${decide && d.status === 'approved' ? html`<section class="card"><h2>Stage</h2>$
     r.get(['/deals', '/deals.csv'], needPartner('deals'), async (req, res) => {
       const ctx = req.ctx;
       const p = ctx.partner;
-      const rows = await db.all('SELECT * FROM deals_deals WHERE company_id = ? ORDER BY created_at DESC LIMIT 5000', [p.company_id]);
       const labels = await stageLabels();
-      if (wantsCsv(req)) return sendCsv(res, 'deals', rows, csvCols(new Map([[p.company_id, p.company.name]]), labels).filter(([h]) => h !== 'Flagged'));
+      const L = await dealList(req, { base: '/deals', scope: ['company_id = ?'], scopeArgs: [p.company_id] });
+      if (wantsCsv(req)) {
+        const rows = await db.all(`SELECT * FROM deals_deals WHERE ${L.where.join(' AND ')} ORDER BY ${DEAL_ORDER[L.state.sort]} LIMIT 20000`, L.args);
+        return sendCsv(res, 'deals', rows, csvCols(new Map([[p.company_id, p.company.name]]), labels).filter(([h]) => h !== 'Flagged'));
+      }
       const s = await stats(S, p.company_id);
+      const result = await sqlPage(db, { from: 'deals_deals', where: L.where, params: L.args, order: DEAL_ORDER[L.state.sort], state: L.state });
       render(ctx, {
         title: 'Deals', wide: true,
-        hero: heroSlim({ crumbs: [['/', 'Home'], 'Deals'], title: 'Your deals', lead: `An approved deal is protected for ${await S.settings.get('deals.protection_days')} days.`, actions: p.company.status === 'active' ? html`<a class="btn on-navy" href="/deals/new">Register a deal</a>` : '' }),
-        body: html`${statTiles([['Waiting for review', s.by_status.submitted ?? 0], ['Approved', s.by_status.approved ?? 0], ['Won', s.won]])}<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [
-  { label: 'Customer', cell: (d) => html`<a href="/deals/${d.id}">${d.customer_name}</a>` }, { label: 'Value', cell: valueOf, num: true }, { label: 'Stage', cell: stageOf(labels) },
-  { label: 'Status', cell: (d) => statusBadge(d.status) }, { label: 'Protected until', cell: (d) => d.protected_until ?? '' }, { label: 'Registered', cell: (d) => when(ctx, d.created_at) },
-], { empty: p.company.status === 'active' ? 'No deals yet. Register your first one.' : 'You can register deals once your company is active.' })}`,
+        body: listPage(ctx, {
+          base: '/deals', eyebrow: 'Sell', title: 'Your deals', intro: `An approved deal is protected for ${await S.settings.get('deals.protection_days')} days.`,
+          badges: [`Waiting for review: ${s.by_status.submitted ?? 0}`, `Approved: ${s.by_status.approved ?? 0}`, `Won: ${s.won}`],
+          actions: cell(html`${p.company.status === 'active' ? html`<a class="btn" href="/deals/new">Register a deal</a> ` : ''}${csvLink(ctx)}`),
+          search: { placeholder: 'Customer, domain or contact' }, filters: L.filters, sort: dealSort, state: L.state, result, groups: L.groups, groupsLabel: 'Status',
+          columns: [
+            { key: 'customer_name', label: 'Customer', width: 28, href: (d) => `/deals/${d.id}` },
+            { key: 'value', label: 'Value', width: 14, cls: 'num', html: (d) => cell(valueOf(d)) },
+            { key: 'stage', label: 'Stage', width: 14, html: (d) => cell(stageOf(labels)(d)) },
+            { key: 'status', label: 'Status', width: 12, html: (d) => cell(statusBadge(d.status)) },
+            { key: 'protected_until', label: 'Protected until', width: 12, html: (d) => cell(d.protected_until ?? '') },
+            { key: 'created_at', label: 'Registered', width: 12, html: (d) => cell(when(ctx, d.created_at)) },
+          ],
+          empty: { title: p.company.status === 'active' ? 'No deals yet. Register your first one.' : 'You can register deals once your company is active.' },
+        }),
       });
     });
     r.get('/deals/new', needPartner('deals', { statuses: ['active'] }), async (req, res) => {

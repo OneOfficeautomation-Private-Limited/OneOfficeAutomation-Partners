@@ -4,13 +4,14 @@
 // invited), and approves with a starting level (the company becomes active) or declines with a reason. The partner
 // agreement (text and version kept here) is accepted by the company's partner admin; each acceptance is recorded.
 import { createHash } from 'node:crypto';
-import { html, field, select, textBlock } from '@ooa-portals/portal-core/html.mjs';
+import { html, field, select, textBlock, esc } from '@ooa-portals/portal-core/html.mjs';
 import { render, need, str, int, notFound, checked } from '@ooa-portals/portal-core/app.mjs';
 import { now, table } from '@ooa-portals/portal-core/db.mjs';
 import { has } from '@ooa-portals/portal-core/rbac.mjs';
 import { validEmail } from '@ooa-portals/portal-core/mail.mjs';
 import { form, input, button, textarea, table as grid, when, heroSlim, countries, countryName, countrySelect, checkbox } from '@ooa-portals/portal-core/ui.mjs';
 import { needService } from '../../lib/servicekeys.mjs';
+import { listState, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
 import { sendCsv } from '../../lib/csv.mjs';
 import { changes } from '../../lib/audit.mjs';
 import { staffPermissions, staffRoles, needPartner, staffMenu, partnerCan } from '../../lib/people.mjs';
@@ -83,7 +84,7 @@ export const onboardingModule = {
     { key: 'onboarding.declined', label: 'Partner application declined', subject: 'Your partner application: {{company}}', body: 'Hello {{name}},\n\nThank you for applying to become a ONEOFFICEAUTOMATION partner. We cannot approve the application of {{company}} at this time.\n{{reason}}\n' },
   ],
   setupLinks: () => [{ group: 'Partners', href: '/staff/agreement', label: 'Partner agreement', perm: 'onboarding.manage', icon: 'document' }],
-  menu: (ctx) => staffMenu(ctx, [{ href: '/staff/applications', label: 'Applications', group: 'Partners', perm: 'onboarding.view', order: 19 }]),
+  menu: (ctx) => staffMenu(ctx, [{ href: '/staff/applications', label: 'Applications', icon: 'inbox', group: 'Partners', perm: 'onboarding.view', order: 19 }]),
   async tiles(ctx) {
     const out = [];
     if (has(ctx.user, 'onboarding.view')) out.push({ href: '/staff/applications', icon: 'inbox', title: 'Applications', desc: 'New partners from the Apply form: review, checklist, approval.' });
@@ -153,23 +154,51 @@ ${grid(acc, [{ label: 'Agreement version', cell: (a) => a.version }, { label: 'A
     });
 
     // ---------- staff ----------
+    // The list (page kit, look A): search, status / source / country filters, sort, grouped by status, numbered, paged in SQL.
     r.get(['/staff/applications', '/staff/applications.csv'], need('onboarding.view'), async (req, res) => {
       const ctx = req.ctx;
-      const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-      const rows = await db.all(`SELECT * FROM onboarding_applications${status ? ' WHERE status = ?' : ''} ORDER BY submitted_at DESC LIMIT 5000`, status ? [status] : []);
+      const STATUS = STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }));
+      const sources = (await db.all("SELECT DISTINCT source AS v FROM onboarding_applications WHERE source IS NOT NULL AND source <> '' ORDER BY source")).map((x) => x.v);
+      const countryCodes = (await db.all("SELECT DISTINCT country AS v FROM onboarding_applications WHERE country IS NOT NULL AND country <> '' ORDER BY country")).map((x) => x.v);
+      const filters = [
+        { name: 'status', label: 'Status', options: STATUS },
+        { name: 'source', label: 'Source', options: sources.map((s) => ({ value: s, label: s })) },
+        { name: 'country', label: 'Country', options: countryCodes.map((c) => ({ value: c, label: countryName(c) || c })) },
+      ];
+      const sort = { name: 'sort', label: 'Sort', options: [{ value: 'new', label: 'Newest first' }, { value: 'old', label: 'Oldest first' }, { value: 'company', label: 'Company' }] };
+      const ORDER = { new: 'submitted_at DESC, id DESC', old: 'submitted_at, id', company: 'company_name, id' };
+      const state = listState(req.query, { filters, sort });
+      const q = str(state.q, 100).toLowerCase().replace(/[%_\\]/g, '');
+      const where = ['1 = 1']; const args = [];
+      if (q) { where.push('(LOWER(company_name) LIKE ? OR LOWER(contact_name) LIKE ? OR LOWER(contact_email) LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+      if (state.filters.source) { where.push('source = ?'); args.push(state.filters.source); }
+      if (state.filters.country) { where.push('country = ?'); args.push(state.filters.country); }
+      const counts = await sqlCounts(db, { from: 'onboarding_applications', where, params: args, col: 'status' });
+      if (state.filters.status) { where.push('status = ?'); args.push(state.filters.status); }
       if (wantsCsv(req)) {
+        const rows = await db.all(`SELECT * FROM onboarding_applications WHERE ${where.join(' AND ')} ORDER BY ${ORDER[state.sort]} LIMIT 20000`, args);
         return sendCsv(res, 'partner-applications', rows, [['Id', (a) => a.id], ['Ref', (a) => a.ref], ['Source', (a) => a.source], ['Company', (a) => a.company_name], ['Country', (a) => a.country ?? a.country_text],
           ['Type', (a) => (a.type === 'other' ? a.type_other : a.type)], ['Contact', (a) => a.contact_name], ['E-mail', (a) => a.contact_email], ['Status', (a) => a.status], ['Submitted', (a) => a.submitted_at], ['Reason', (a) => a.reason]]);
       }
+      const result = await sqlPage(db, { from: 'onboarding_applications', where, params: args, order: ORDER[state.sort], state });
       render(ctx, {
         title: 'Applications', wide: true,
-        hero: heroSlim({ crumbs: [['/', 'Home'], 'Applications'], title: 'Partner applications', lead: 'From the Apply form on oneofficeautomation.com, or added by hand.', actions: has(ctx.user, 'onboarding.manage') ? html`<a class="btn on-navy" href="/staff/applications/new">Add one by hand</a>` : '' }),
-        body: html`${filters('/staff/applications', select('status', [{ value: '', label: 'Any status' }, ...STATUSES.map((s) => ({ value: s, label: s }))], status))}<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [
-  { label: 'Company', cell: (a) => html`<a href="/staff/applications/${a.id}">${a.company_name}</a>` }, { label: 'Country', cell: (a) => (a.country ? countryName(a.country) : a.country_text ?? '') },
-  { label: 'Contact', cell: (a) => html`${a.contact_name ?? ''} <span class="muted small">${a.contact_email ?? ''}</span>` }, { label: 'Source', cell: (a) => a.source },
-  { label: 'Status', cell: (a) => statusBadge(a.status) }, { label: 'Submitted', cell: (a) => when(ctx, a.submitted_at) },
-], { empty: 'No applications.' })}`,
+        body: listPage(ctx, {
+          base: '/staff/applications', eyebrow: 'Partners', title: 'Partner applications', intro: 'From the Apply form on oneofficeautomation.com, or added by hand.',
+          badges: [`${(counts.new ?? 0) + (counts.review ?? 0)} to look at`],
+          actions: cell(html`${has(ctx.user, 'onboarding.manage') ? html`<a class="btn" href="/staff/applications/new">Add one by hand</a> ` : ''}${csvLink(ctx)}`),
+          search: { placeholder: 'Company, contact or e-mail' }, filters, sort, state, result,
+          groups: [filterGroup('/staff/applications', req.query, state, { label: 'Status', name: 'status', options: STATUS, counts })], groupsLabel: 'Status',
+          columns: [
+            { key: 'company_name', label: 'Company', width: 24, href: (a) => `/staff/applications/${a.id}` },
+            { key: 'country', label: 'Country', width: 12, html: (a) => cell(a.country ? countryName(a.country) : a.country_text ?? '') },
+            { key: 'contact', label: 'Contact', width: 26, cls: 'wrap', html: (a) => cell(html`${a.contact_name ?? ''} <span class="muted small">${a.contact_email ?? ''}</span>`) },
+            { key: 'source', label: 'Source', width: 10 },
+            { key: 'status', label: 'Status', width: 10, html: (a) => cell(statusBadge(a.status)) },
+            { key: 'submitted_at', label: 'Submitted', width: 12, html: (a) => cell(when(ctx, a.submitted_at)) },
+          ],
+          empty: { title: 'No applications.' },
+        }),
       });
     });
 
