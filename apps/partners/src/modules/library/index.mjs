@@ -34,7 +34,7 @@ export const libraryModule = {
   roles: staffRoles({ 'library.manage': ['partner_manager'] }),
   settings: [{ key: 'library.max_mb', value: 50, label: 'Largest library file (MB)', group: 'Library', type: 'int' }],
   lists: [{ name: 'library_categories', label: 'Library categories', items: [{ code: 'sales_kit', label: 'Sales kit' }, { code: 'logos', label: 'Logos and brand' }, { code: 'price_list', label: 'Price list' }, { code: 'presentation', label: 'Presentation' }, { code: 'other', label: 'Other' }] }],
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/library', label: 'Library', group: 'Grow', perm: 'library.manage', order: 33 }]), ...partnerMenu(ctx, [{ href: '/library', label: 'Library', group: 'Grow', what: 'library', order: 33 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/library', label: 'Library', icon: 'doc', group: 'Grow', perm: 'library.manage', order: 33 }]), ...partnerMenu(ctx, [{ href: '/library', label: 'Library', icon: 'doc', group: 'Grow', what: 'library', order: 33 }])],
   tiles: (ctx) => [
     has(ctx.user, 'library.manage') && { href: '/staff/library', icon: 'layers', title: 'Library', desc: 'Files for partners, their versions and who sees them.' },
     ctx.partner && { href: '/library', icon: 'layers', title: 'Library', desc: 'Sales kits, logos and price lists.' },

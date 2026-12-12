@@ -12,14 +12,16 @@ import { heroSlim } from '@ooa-portals/portal-core/ui.mjs';
 
 export const STAFF = 'partners.staff';
 export const STAFF_ROLES = [
-  { code: 'partner_manager', name: 'Partner manager', description: 'Runs the partner programme: companies, people, applications, deals, levels and content.' },
-  { code: 'channel_sales', name: 'Channel sales', description: 'Works with partners on deals and their customers.' },
-  { code: 'finance', name: 'Finance', description: 'Incentives, statements and compliance documents.' },
-  { code: 'readonly', name: 'Read-only', description: 'Sees the partner team pages; changes nothing.' },
+  { code: 'partner_manager', shared: 'staff', name: 'Partner manager', description: 'Runs the partner programme: companies, people, applications, deals, levels and content.' },
+  { code: 'channel_sales', shared: 'staff', name: 'Channel sales', description: 'Works with partners on deals and their customers.' },
+  { code: 'finance', shared: 'staff', name: 'Finance', description: 'Incentives, statements and compliance documents.' },
+  { code: 'readonly', shared: 'staff', name: 'Read-only', description: 'Sees the partner team pages; changes nothing.' },
 ];
 export const STAFF_ROLE_CODES = STAFF_ROLES.map((r) => r.code);
 export const PARTNER_ROLES = [['partner_admin', 'Partner admin'], ['sales', 'Sales'], ['technical', 'Technical'], ['finance', 'Finance']];
 export const PARTNER_ROLE_CODES = PARTNER_ROLES.map(([c]) => c);
+/** The shared role (packages/portal-frame/roles.mjs) each partner role is: the partner admin runs the company, the rest are members. */
+export const PARTNER_SHARED = { partner_admin: 'partner_admin', sales: 'member', technical: 'member', finance: 'member' };
 export const partnerRoleLabel = (code) => PARTNER_ROLES.find(([c]) => c === code)?.[1] ?? code;
 const ALL = PARTNER_ROLE_CODES;
 
@@ -53,7 +55,7 @@ export function staffRoles(grants = {}) {
   return [
     { code: 'admin', grants: Object.fromEntries([STAFF, ...perms].map((p) => [p, 'all'])) },
     ...STAFF_ROLES.map((r) => ({ ...r, audience: 'staff', grants: Object.fromEntries([[STAFF, 'all'], ...perms.filter((p) => grants[p].includes(r.code)).map((p) => [p, 'all'])]) })),
-    { code: 'member', name: 'Member', audience: 'member', description: 'Everyone with access to the portal. Partner people get their rights from their partner role.', grants: {} },
+    { code: 'member', shared: 'member', name: 'Member', audience: 'member', description: 'Everyone with access to the portal. Partner people get their rights from their partner role.', grants: {} },
   ];
 }
 

@@ -13,6 +13,8 @@ export function configFromEnv(env = process.env) {
   return {
     site: {
       id: 'partners', name: 'ONEOFFICEAUTOMATION partners', label: 'Partners', cookie: 'ooa_partners', css: null, audiences: [['staff', 'Staff'], ['member', 'Members']],
+      // needs approval (enterprise batch, 12 Dec 2026): Register goes to .com's sign-up, then the "Ask for access" page
+      signIn: ['register', 'customer', 'employee'],
       pitch: {
         title: 'The partner portal',
         text: 'For ONEOFFICEAUTOMATION partners and the partner team: companies, people, deals, levels and resources.',

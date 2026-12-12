@@ -1,13 +1,14 @@
 // orgs: the partner companies (plan 5.2 #1). Profile (legal name, type, level, countries, regions, website, about, logo,
 // addresses), the status flow applied -> onboarding -> active -> suspended -> ended, the `listed` flag and the public
 // directory for oneofficeautomation.com (API 2.1). Other modules reach companies only through the interface below.
-import { html, field, textBlock, select } from '@ooa-portals/portal-core/html.mjs';
+import { html, field, textBlock, select, esc } from '@ooa-portals/portal-core/html.mjs';
 import { render, need, str, int, notFound, collect, checked } from '@ooa-portals/portal-core/app.mjs';
 import { now, table } from '@ooa-portals/portal-core/db.mjs';
 import { has } from '@ooa-portals/portal-core/rbac.mjs';
 import { form, input, button, textarea, table as grid, when, heroSlim, emptyState, countries, countryName, countrySelect, checkbox } from '@ooa-portals/portal-core/ui.mjs';
 import { parseMultipart, storeFiles, dropTemp, sendFile } from '@ooa-portals/portal-core/files.mjs';
 import { needService } from '../../lib/servicekeys.mjs';
+import { listState, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
 import { sendCsv } from '../../lib/csv.mjs';
 import { changes } from '../../lib/audit.mjs';
 import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu, partnerCan } from '../../lib/people.mjs';
@@ -123,7 +124,7 @@ export const orgsModule = {
   // the interface (contract.md)
   company, companyByCode, companyByComId, companies, createCompany, setStatus, setLevel,
 
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/companies', label: 'Companies', group: 'Partners', perm: 'orgs.view', order: 20 }]), ...partnerMenu(ctx, [{ href: '/company', label: 'Company', group: 'Company', what: 'team', order: 20 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/companies', label: 'Companies', icon: 'building', group: 'Partners', perm: 'orgs.view', order: 20 }]), ...partnerMenu(ctx, [{ href: '/company', label: 'Company', icon: 'building', group: 'Company', what: 'team', order: 20 }])],
   tiles: (ctx) => [
     has(ctx.user, 'orgs.view') && { href: '/staff/companies', icon: 'grid', title: 'Partner companies', desc: 'Profiles, status, levels and the public directory.' },
     ctx.partner && { href: '/company', icon: 'grid', title: ctx.partner.company.name, desc: 'Your company profile, addresses and logo.' },
@@ -268,31 +269,60 @@ ${canEdit ? html`<details><summary>Add an address</summary>${form(ctx, `${base}/
 <dt>Logo</dt><dd>${c.logo_file_id ? 'Uploaded' : 'None'}</dd></dl>${c.about ? html`<div class="prose">${textBlock(c.about)}</div>` : ''}`;
 
     // ---------- staff pages ----------
+    // The list (page kit, look A): search, status / type / level / country filters, sort, grouped by status, numbered,
+    // paged in SQL; the CSV keeps the filters.
     r.get(['/staff/companies', '/staff/companies.csv'], need('orgs.view'), async (req, res) => {
       const ctx = req.ctx;
-      const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-      const q = str(req.query.q, 100).toLowerCase().replace(/[%_\\]/g, '');
-      const where = ['1 = 1']; const args = [];
-      if (status) { where.push('status = ?'); args.push(status); }
-      if (q) { where.push('(LOWER(name) LIKE ? OR LOWER(code) LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
-      const rows = (await db.all(`SELECT * FROM orgs_companies WHERE ${where.join(' AND ')} ORDER BY name LIMIT 5000`, args)).map(shape);
-      const levels = new Map((await S.lists.items('partner_levels', { all: true })).map((l) => [l.code, l.label]));
-      const types = new Map((await S.lists.items('partner_types', { all: true })).map((l) => [l.code, l.label]));
+      const levelItems = await S.lists.items('partner_levels', { all: true });
+      const typeItems = await S.lists.items('partner_types', { all: true });
+      const levels = new Map(levelItems.map((l) => [l.code, l.label]));
+      const types = new Map(typeItems.map((l) => [l.code, l.label]));
       const typeOf = (c) => (c.type === 'other' ? `Other: ${c.type_other ?? ''}` : types.get(c.type) ?? c.type ?? '');
+      const STATUS = STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }));
+      const used = new Set();
+      for (const x of await db.all('SELECT countries AS v FROM orgs_companies')) for (const c of parseJson(x.v, [])) used.add(c);
+      const filters = [
+        { name: 'status', label: 'Status', options: STATUS },
+        { name: 'type', label: 'Type', options: typeItems.map((t) => ({ value: t.code, label: t.label })) },
+        { name: 'level', label: 'Level', options: levelItems.map((l) => ({ value: l.code, label: l.label })) },
+        { name: 'country', label: 'Country', options: [...used].filter((c) => /^[A-Z]{2}$/.test(c)).sort().map((c) => ({ value: c, label: countryName(c) || c })) },
+      ];
+      const sort = { name: 'sort', label: 'Sort', options: [{ value: 'name', label: 'Name' }, { value: 'new', label: 'Newest first' }] };
+      const ORDER = { name: 'name, id', new: 'created_at DESC, id DESC' };
+      const state = listState(req.query, { filters, sort });
+      const q = str(state.q, 100).toLowerCase().replace(/[%_\\]/g, '');
+      const where = ['1 = 1']; const args = [];
+      if (q) { where.push('(LOWER(name) LIKE ? OR LOWER(code) LIKE ? OR LOWER(legal_name) LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+      if (state.filters.type) { where.push('type = ?'); args.push(state.filters.type); }
+      if (state.filters.level) { where.push('level = ?'); args.push(state.filters.level); }
+      if (state.filters.country) { where.push('countries LIKE ?'); args.push(`%"${state.filters.country}"%`); }
+      const counts = await sqlCounts(db, { from: 'orgs_companies', where, params: args, col: 'status' });
+      if (state.filters.status) { where.push('status = ?'); args.push(state.filters.status); }
       if (wantsCsv(req)) {
+        const rows = (await db.all(`SELECT * FROM orgs_companies WHERE ${where.join(' AND ')} ORDER BY ${ORDER[state.sort]} LIMIT 20000`, args)).map(shape);
         return sendCsv(res, 'partner-companies', rows, [['Code', (c) => c.code], ['Name', (c) => c.name], ['Legal name', (c) => c.legal_name], ['Type', typeOf], ['Level', (c) => levels.get(c.level) ?? c.level],
           ['Status', (c) => c.status], ['Countries', (c) => c.countries.join(' ')], ['Website', (c) => c.website], ['Listed', (c) => (c.listed ? 'yes' : 'no')], ['Added', (c) => c.created_at]]);
       }
+      const result = await sqlPage(db, { from: 'orgs_companies', where, params: args, order: ORDER[state.sort], state });
+      result.rows = result.rows.map(shape);
       render(ctx, {
         title: 'Partner companies', wide: true,
-        hero: heroSlim({ crumbs: [['/', 'Home'], 'Companies'], title: 'Partner companies', lead: 'Every partner company, its status and level.', actions: has(ctx.user, 'orgs.manage') ? html`<a class="btn on-navy" href="/staff/companies/new">Add a company</a>` : '' }),
-        body: html`${filters('/staff/companies', html`${input('q', q, { placeholder: 'Name or code' })} ${select('status', [{ value: '', label: 'Any status' }, ...STATUSES.map((s) => ({ value: s, label: s }))], status)}`)}
-<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [
-  { label: 'Company', cell: (c) => html`<a href="/staff/companies/${c.id}">${c.name}</a> <span class="muted small mono">${c.code}</span>` },
-  { label: 'Type', cell: typeOf }, { label: 'Level', cell: (c) => levels.get(c.level) ?? c.level ?? '' },
-  { label: 'Countries', cell: (c) => c.countries.join(', ') }, { label: 'Status', cell: (c) => statusBadge(c.status) }, { label: 'Listed', cell: (c) => (c.listed ? 'Yes' : 'No') },
-], { empty: 'No partner companies yet.' })}`,
+        body: listPage(ctx, {
+          base: '/staff/companies', eyebrow: 'Partners', title: 'Partner companies', intro: 'Every partner company, its status and level.',
+          badges: [`${Object.values(counts).reduce((a, b) => a + b, 0)} companies`],
+          actions: cell(html`${has(ctx.user, 'orgs.manage') ? html`<a class="btn" href="/staff/companies/new">Add a company</a> ` : ''}${csvLink(ctx)}`),
+          search: { placeholder: 'Name or code' }, filters, sort, state, result,
+          groups: [filterGroup('/staff/companies', req.query, state, { label: 'Status', name: 'status', options: STATUS, counts })], groupsLabel: 'Status',
+          columns: [
+            { key: 'name', label: 'Company', width: 28, html: (c) => cell(html`<a href="/staff/companies/${c.id}">${c.name}</a> <span class="muted small mono">${c.code}</span>`) },
+            { key: 'type', label: 'Type', width: 14, html: (c) => cell(typeOf(c)) },
+            { key: 'level', label: 'Level', width: 12, html: (c) => cell(levels.get(c.level) ?? c.level ?? '') },
+            { key: 'countries', label: 'Countries', width: 16, cls: 'wrap', html: (c) => cell(c.countries.join(', ')) },
+            { key: 'status', label: 'Status', width: 12, html: (c) => cell(statusBadge(c.status)) },
+            { key: 'listed', label: 'Listed', width: 8, html: (c) => (c.listed ? 'Yes' : 'No') },
+          ],
+          empty: { title: 'No partner companies yet.' },
+        }),
       });
     });
 

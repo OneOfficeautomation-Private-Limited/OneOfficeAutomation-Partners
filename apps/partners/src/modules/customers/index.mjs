@@ -2,13 +2,14 @@
 // partner may also add one by hand. The licence summary of a partner's customers comes from licenses.
 // (GET /api/service/partner-customers, API 3.1, key SERVICE_KEY_LICENSES), kept for 10 minutes; without the key the page
 // says it is not connected.
-import { html, field } from '@ooa-portals/portal-core/html.mjs';
+import { html, field, esc } from '@ooa-portals/portal-core/html.mjs';
 import { render, need, str, int, notFound } from '@ooa-portals/portal-core/app.mjs';
 import { now, table } from '@ooa-portals/portal-core/db.mjs';
 import { has } from '@ooa-portals/portal-core/rbac.mjs';
 import { validEmail } from '@ooa-portals/portal-core/mail.mjs';
 import { form, input, button, table as grid, when, heroSlim, countryName, countrySelect, countries } from '@ooa-portals/portal-core/ui.mjs';
 import { sendCsv } from '../../lib/csv.mjs';
+import { listState, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
 import { changes } from '../../lib/audit.mjs';
 import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu, partnerCan } from '../../lib/people.mjs';
 import { wantsCsv, callService } from '../../lib/web.mjs';
@@ -58,7 +59,7 @@ export function createCustomersModule() {
     // the interface (contract.md)
     list, count, licences,
 
-    menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/customers', label: 'Customers', group: 'Sell', perm: 'customers.view', order: 23 }]), ...partnerMenu(ctx, [{ href: '/customers', label: 'Customers', group: 'Sell', what: 'customers', order: 23 }])],
+    menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/customers', label: 'Customers', icon: 'grid', group: 'Sell', perm: 'customers.view', order: 23 }]), ...partnerMenu(ctx, [{ href: '/customers', label: 'Customers', icon: 'grid', group: 'Sell', what: 'customers', order: 23 }])],
     tiles: (ctx) => [
       has(ctx.user, 'customers.view') && { href: '/staff/customers', icon: 'user', title: 'Customers', desc: 'The end customers of every partner.' },
       ctx.partner && partnerCan(ctx.partner, 'customers') && { href: '/customers', icon: 'user', title: 'Your customers', desc: 'Customers you look after, and their licences.' },
@@ -99,38 +100,79 @@ export function createCustomersModule() {
         ], { empty: 'No licences for your customers yet.' });
       };
 
+      // The lists (page kit, look A): search, partner / country / source filters, sort, grouped by source (or partner),
+      // numbered, paged in SQL. The partner's list is the same with company_id fixed to their company.
+      const SOURCE_LABEL = (s) => (s === 'manual' ? 'Added by hand' : s === 'deal' ? 'Won deal' : String(s ?? '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()));
+      const CUST_ORDER = { name: 'name, id', new: 'created_at DESC, id DESC', country: 'country, name, id' };
+      const custSort = { name: 'sort', label: 'Sort', options: [{ value: 'name', label: 'Name' }, { value: 'new', label: 'Newest first' }, { value: 'country', label: 'Country' }] };
+      const custList = async (req, { base, scope, scopeArgs, extraFilters = [], apply = () => {} }) => {
+        const sw = scope.join(' AND ');
+        const sources = (await db.all(`SELECT DISTINCT source AS v FROM customers_links WHERE ${sw} AND source IS NOT NULL ORDER BY source`, scopeArgs)).map((x) => x.v);
+        const cc = (await db.all(`SELECT DISTINCT country AS v FROM customers_links WHERE ${sw} AND country IS NOT NULL AND country <> '' ORDER BY country`, scopeArgs)).map((x) => x.v);
+        const SOURCES = sources.map((s) => ({ value: s, label: SOURCE_LABEL(s) }));
+        const filters = [{ name: 'source', label: 'From', options: SOURCES }, ...extraFilters, { name: 'country', label: 'Country', options: cc.map((c) => ({ value: c, label: countryName(c) || c })) }];
+        const state = listState(req.query, { filters, sort: custSort });
+        const q = str(state.q, 100).toLowerCase().replace(/[%_\\]/g, '');
+        const where = [...scope]; const args = [...scopeArgs];
+        if (q) { where.push('(name_key LIKE ? OR domain LIKE ? OR LOWER(contact_email) LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+        if (state.filters.country) { where.push('country = ?'); args.push(state.filters.country); }
+        apply(state, where, args);
+        const counts = await sqlCounts(db, { from: 'customers_links', where, params: args, col: 'source' });
+        if (state.filters.source) { where.push('source = ?'); args.push(state.filters.source); }
+        const result = await sqlPage(db, { from: 'customers_links', where, params: args, order: CUST_ORDER[state.sort], state });
+        return { filters, state, where, args, result, groups: [filterGroup(base, req.query, state, { label: 'From', name: 'source', options: SOURCES, counts })] };
+      };
+
       r.get(['/staff/customers', '/staff/customers.csv'], need('customers.view'), async (req, res) => {
         const ctx = req.ctx;
-        const company = int(req.query.company);
-        const q = str(req.query.q, 100).toLowerCase().replace(/[%_\\]/g, '');
-        const where = ['1 = 1']; const args = [];
-        if (company) { where.push('company_id = ?'); args.push(company); }
-        if (q) { where.push('(name_key LIKE ? OR domain LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
-        const rows = await db.all(`SELECT * FROM customers_links WHERE ${where.join(' AND ')} ORDER BY name LIMIT 5000`, args);
         const names = new Map((await S.module('orgs').companies(S)).map((c) => [c.id, c.name]));
-        if (wantsCsv(req)) return sendCsv(res, 'partner-customers', rows, cols(names));
+        const L = await custList(req, {
+          base: '/staff/customers', scope: ['1 = 1'], scopeArgs: [],
+          extraFilters: [{ name: 'company', label: 'Partner', options: [...names].map(([value, label]) => ({ value: String(value), label })) }],
+          apply: (state, where, args) => { if (state.filters.company) { where.push('company_id = ?'); args.push(Number(state.filters.company)); } },
+        });
+        if (wantsCsv(req)) return sendCsv(res, 'partner-customers', await db.all(`SELECT * FROM customers_links WHERE ${L.where.join(' AND ')} ORDER BY ${CUST_ORDER[L.state.sort]} LIMIT 20000`, L.args), cols(names));
         render(ctx, {
           title: 'Customers', wide: true,
-          hero: heroSlim({ crumbs: [['/', 'Home'], 'Customers'], title: 'Partner customers', lead: 'The end customers each partner looks after.' }),
-          body: html`${filters('/staff/customers', input('q', q, { placeholder: 'Customer or domain' }))}<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [{ label: 'Customer', cell: (c) => html`${c.name} <span class="muted small">${c.domain ?? ''}</span>` }, { label: 'Partner', cell: (c) => html`<a href="/staff/companies/${c.company_id}">${names.get(c.company_id) ?? ''}</a>` },
-  { label: 'Country', cell: (c) => countryName(c.country) }, { label: 'From', cell: (c) => (c.deal_id ? html`<a href="/staff/deals/${c.deal_id}">deal</a>` : c.source) }, { label: 'Added', cell: (c) => when(ctx, c.created_at) }], { empty: 'No customers yet.' })}`,
+          body: listPage(ctx, {
+            base: '/staff/customers', eyebrow: 'Sell', title: 'Partner customers', intro: 'The end customers each partner looks after.', actions: cell(csvLink(ctx)),
+            search: { placeholder: 'Customer, domain or contact e-mail' }, filters: L.filters, sort: custSort, state: L.state, result: L.result, groups: L.groups, groupsLabel: 'From',
+            columns: [
+              { key: 'name', label: 'Customer', width: 28, html: (c) => cell(html`${c.name} <span class="muted small">${c.domain ?? ''}</span>`) },
+              { key: 'company_id', label: 'Partner', width: 20, html: (c) => cell(html`<a href="/staff/companies/${c.company_id}">${names.get(c.company_id) ?? ''}</a>`) },
+              { key: 'country', label: 'Country', width: 14, html: (c) => cell(countryName(c.country)) },
+              { key: 'source', label: 'From', width: 12, html: (c) => cell(c.deal_id ? html`<a href="/staff/deals/${c.deal_id}">deal</a>` : c.source) },
+              { key: 'created_at', label: 'Added', width: 12, html: (c) => cell(when(ctx, c.created_at)) },
+            ],
+            empty: { title: 'No customers yet.' },
+          }),
         });
       });
 
       r.get(['/customers', '/customers.csv'], needPartner('customers'), async (req, res) => {
         const ctx = req.ctx;
         const p = ctx.partner;
-        const rows = await list(S, p.company_id);
-        if (wantsCsv(req)) return sendCsv(res, 'customers', rows, cols(new Map([[p.company_id, p.company.name]])).slice(1));
+        const L = await custList(req, { base: '/customers', scope: ['company_id = ?'], scopeArgs: [p.company_id] });
+        if (wantsCsv(req)) {
+          const rows = await db.all(`SELECT * FROM customers_links WHERE ${L.where.join(' AND ')} ORDER BY ${CUST_ORDER[L.state.sort]} LIMIT 20000`, L.args);
+          return sendCsv(res, 'customers', rows, cols(new Map([[p.company_id, p.company.name]])).slice(1));
+        }
         const lic = await licences(S, p.company.code);
+        const list = listPage(ctx, {
+          base: '/customers', eyebrow: 'Sell', title: 'Your customers', intro: 'Customers come from your won deals, or add one here.', actions: cell(csvLink(ctx)),
+          search: { placeholder: 'Customer, domain or contact e-mail' }, filters: L.filters, sort: custSort, state: L.state, result: L.result, groups: L.groups, groupsLabel: 'From',
+          columns: [
+            { key: 'name', label: 'Customer', width: 26, html: (c) => cell(html`${c.name} <span class="muted small">${c.domain ?? ''}</span>`) },
+            { key: 'country', label: 'Country', width: 14, html: (c) => cell(countryName(c.country)) },
+            { key: 'contact', label: 'Contact', width: 26, cls: 'wrap', html: (c) => cell(html`${c.contact_name ?? ''} <span class="muted small">${c.contact_email ?? ''}</span>`) },
+            { key: 'source', label: 'From', width: 12, html: (c) => cell(c.deal_id ? html`<a href="/deals/${c.deal_id}">won deal</a>` : 'added by hand') },
+            { key: 'act', label: 'Action', width: 10, html: (c) => (partnerCan(p, 'deals') && c.source === 'manual' ? cell(form(ctx, `/customers/${c.id}/delete`, button('Remove', { kind: 'secondary small' }), { cls: 'inline' })) : '') },
+          ],
+          empty: { title: 'No customers yet.' },
+        });
         render(ctx, {
           title: 'Customers', wide: true,
-          hero: heroSlim({ crumbs: [['/', 'Home'], 'Customers'], title: 'Your customers', lead: 'Customers come from your won deals, or add one here.' }),
-          body: html`<p class="actions">${csvLink(ctx)}</p>
-${grid(rows, [{ label: 'Customer', cell: (c) => html`${c.name} <span class="muted small">${c.domain ?? ''}</span>` }, { label: 'Country', cell: (c) => countryName(c.country) },
-  { label: 'Contact', cell: (c) => html`${c.contact_name ?? ''} <span class="muted small">${c.contact_email ?? ''}</span>` }, { label: 'From', cell: (c) => (c.deal_id ? html`<a href="/deals/${c.deal_id}">won deal</a>` : 'added by hand') },
-  { label: '', cell: (c) => (partnerCan(p, 'deals') && c.source === 'manual' ? form(ctx, `/customers/${c.id}/delete`, button('Remove', { kind: 'secondary small' }), { cls: 'inline' }) : '') }], { empty: 'No customers yet.' })}
+          body: html`${list}
 <section class="card"><h2>Licences</h2>${licenceTable(ctx, lic)}</section>
 ${partnerCan(p, 'deals') ? html`<section class="card"><h2>Add a customer</h2>${form(ctx, '/customers', html`<div class="row">${field('Customer', input('name', '', { required: true }))} ${field('Website or domain', input('domain', '', { max: 200 }))} ${field('Country', countrySelect('country', ''))}</div>
 <div class="row">${field('Contact name', input('contact_name', ''))} ${field('Contact e-mail', input('contact_email', '', { type: 'email', max: 254 }))}</div><p>${button('Add')}</p>`)}</section>` : ''}`,

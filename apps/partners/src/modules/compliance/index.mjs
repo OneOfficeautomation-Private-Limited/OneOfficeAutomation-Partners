@@ -50,7 +50,7 @@ export const complianceModule = {
   lists: [{ name: 'document_kinds', label: 'Compliance document kinds', items: [{ code: 'agreement', label: 'Signed partner agreement' }, { code: 'tax', label: 'Tax registration' }, { code: 'registration', label: 'Company registration' }, { code: 'insurance', label: 'Insurance' }, { code: 'nda', label: 'Non-disclosure agreement' }, { code: 'other', label: 'Other' }] }],
   templates: [{ key: 'compliance.expiring', label: 'Compliance document ends soon', subject: '{{title}} of {{company}} ends on {{until}}', body: 'Hello,\n\n"{{title}}" of {{company}} ends on {{until}}. Upload the new one: {{site}}/documents\n' }],
   summary,
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/documents', label: 'Documents', group: 'Partners', perm: 'compliance.view', order: 35 }]), ...partnerMenu(ctx, [{ href: '/documents', label: 'Documents', group: 'Company', what: 'compliance', order: 35 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/documents', label: 'Documents', icon: 'file', group: 'Partners', perm: 'compliance.view', order: 35 }]), ...partnerMenu(ctx, [{ href: '/documents', label: 'Documents', icon: 'file', group: 'Company', what: 'compliance', order: 35 }])],
   tiles: (ctx) => [
     has(ctx.user, 'compliance.view') && { href: '/staff/documents', icon: 'shield', title: 'Compliance documents', desc: 'Agreements, tax and registration papers, and their end dates.' },
     ctx.partner && ['partner_admin', 'finance'].includes(ctx.partner.role) && { href: '/documents', icon: 'shield', title: 'Documents', desc: 'Your agreements, tax and registration papers.' },

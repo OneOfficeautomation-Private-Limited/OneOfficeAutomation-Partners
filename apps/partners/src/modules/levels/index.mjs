@@ -59,7 +59,7 @@ export const levelsModule = {
   ]),
   roles: staffRoles({ 'levels.view': ['partner_manager', 'channel_sales', 'finance', 'readonly'], 'levels.manage': ['partner_manager'] }),
   standing,
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/levels', label: 'Levels', group: 'Grow', perm: 'levels.view', order: 31 }]), ...partnerMenu(ctx, [{ href: '/level', label: 'Level', group: 'Grow', what: 'level', order: 31 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/levels', label: 'Levels', icon: 'tag', group: 'Grow', perm: 'levels.view', order: 31 }]), ...partnerMenu(ctx, [{ href: '/level', label: 'Level', icon: 'tag', group: 'Grow', what: 'level', order: 31 }])],
   tiles: (ctx) => [
     has(ctx.user, 'levels.view') && { href: '/staff/levels', icon: 'star', title: 'Levels', desc: 'Level rules and the yearly review.' },
     ctx.partner && { href: '/level', icon: 'star', title: 'Your level', desc: 'Where you stand and what the next level needs.' },
