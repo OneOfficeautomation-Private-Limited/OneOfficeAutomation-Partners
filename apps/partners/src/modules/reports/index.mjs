@@ -33,7 +33,7 @@ export const reportsModule = {
   depends: ['orgs'],
   permissions: staffPermissions([{ key: 'reports.view', label: 'See the partner reports', group: 'Partners' }]),
   roles: staffRoles({ 'reports.view': ['partner_manager', 'channel_sales', 'finance', 'readonly'] }),
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/reports', label: 'Reports', perm: 'reports.view', order: 40 }]), ...partnerMenu(ctx, [{ href: '/reports', label: 'Reports', what: 'reports', order: 40 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/reports', label: 'Reports', group: 'Insight', perm: 'reports.view', order: 40 }]), ...partnerMenu(ctx, [{ href: '/reports', label: 'Reports', group: 'Insight', what: 'reports', order: 40 }])],
   tiles: (ctx) => [
     has(ctx.user, 'reports.view') && { href: '/staff/reports', icon: 'chart', title: 'Reports', desc: 'Pipeline, deals won, certifications and levels.' },
     ctx.partner?.role === 'partner_admin' && { href: '/reports', icon: 'chart', title: 'Reports', desc: 'Your pipeline, deals won and certifications.' },

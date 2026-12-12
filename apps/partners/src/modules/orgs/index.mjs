@@ -123,7 +123,7 @@ export const orgsModule = {
   // the interface (contract.md)
   company, companyByCode, companyByComId, companies, createCompany, setStatus, setLevel,
 
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/companies', label: 'Companies', perm: 'orgs.view', order: 20 }]), ...partnerMenu(ctx, [{ href: '/company', label: 'Company', what: 'team', order: 20 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/companies', label: 'Companies', group: 'Partners', perm: 'orgs.view', order: 20 }]), ...partnerMenu(ctx, [{ href: '/company', label: 'Company', group: 'Company', what: 'team', order: 20 }])],
   tiles: (ctx) => [
     has(ctx.user, 'orgs.view') && { href: '/staff/companies', icon: 'grid', title: 'Partner companies', desc: 'Profiles, status, levels and the public directory.' },
     ctx.partner && { href: '/company', icon: 'grid', title: ctx.partner.company.name, desc: 'Your company profile, addresses and logo.' },

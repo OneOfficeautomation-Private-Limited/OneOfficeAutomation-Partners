@@ -38,7 +38,7 @@ export const newsModule = {
     { key: 'news.request', label: 'Partner request (to the partner team)', subject: 'Request from {{company}}: {{subject}}', body: '{{company}} asks:\n\n{{body}}\n\nAnswer: {{site}}/staff/news/requests/{{id}}\n' },
     { key: 'news.answered', label: 'Request answered (to the partner)', subject: 'Answer: {{subject}}', body: 'Hello,\n\nThe partner team answered your request "{{subject}}":\n\n{{answer}}\n\n{{site}}/news/requests\n' },
   ],
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/news', label: 'News', perm: ['news.manage', 'news.requests'], order: 34 }]), ...partnerMenu(ctx, [{ href: '/news', label: 'News', what: 'news', order: 34 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/news', label: 'News', group: 'Grow', perm: ['news.manage', 'news.requests'], order: 34 }]), ...partnerMenu(ctx, [{ href: '/news', label: 'News', group: 'Grow', what: 'news', order: 34 }])],
   tiles: (ctx) => [
     (has(ctx.user, 'news.manage') || has(ctx.user, 'news.requests')) && { href: '/staff/news', icon: 'chat', title: 'News and requests', desc: 'Announcements to partners and their questions.' },
     ctx.partner && { href: '/news', icon: 'chat', title: 'News', desc: 'Announcements, and ask the partner team.' },

@@ -83,7 +83,7 @@ export const onboardingModule = {
     { key: 'onboarding.declined', label: 'Partner application declined', subject: 'Your partner application: {{company}}', body: 'Hello {{name}},\n\nThank you for applying to become a ONEOFFICEAUTOMATION partner. We cannot approve the application of {{company}} at this time.\n{{reason}}\n' },
   ],
   setupLinks: () => [{ group: 'Partners', href: '/staff/agreement', label: 'Partner agreement', perm: 'onboarding.manage', icon: 'document' }],
-  menu: (ctx) => staffMenu(ctx, [{ href: '/staff/applications', label: 'Applications', perm: 'onboarding.view', order: 19 }]),
+  menu: (ctx) => staffMenu(ctx, [{ href: '/staff/applications', label: 'Applications', group: 'Partners', perm: 'onboarding.view', order: 19 }]),
   async tiles(ctx) {
     const out = [];
     if (has(ctx.user, 'onboarding.view')) out.push({ href: '/staff/applications', icon: 'inbox', title: 'Applications', desc: 'New partners from the Apply form: review, checklist, approval.' });
