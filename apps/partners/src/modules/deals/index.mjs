@@ -110,7 +110,7 @@ export const dealsModule = {
   // the interface (contract.md)
   stats, list, domainOf,
 
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/deals', label: 'Deals', perm: 'deals.view', order: 22 }]), ...partnerMenu(ctx, [{ href: '/deals', label: 'Deals', what: 'deals', order: 22 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/deals', label: 'Deals', group: 'Sell', perm: 'deals.view', order: 22 }]), ...partnerMenu(ctx, [{ href: '/deals', label: 'Deals', group: 'Sell', what: 'deals', order: 22 }])],
   tiles: (ctx) => [
     has(ctx.user, 'deals.view') && { href: '/staff/deals', icon: 'flag', title: 'Deals', desc: 'Registrations to review, clashes, protection.' },
     ctx.partner && ['partner_admin', 'sales'].includes(ctx.partner.role) && { href: '/deals', icon: 'flag', title: 'Your deals', desc: 'Register a deal and see its protection.' },

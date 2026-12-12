@@ -65,7 +65,7 @@ export async function seedSample(S, { password }) {
     await S.settings.set('onboarding.agreement', { version: 'sample-1', text: 'Sample partner agreement. Not a real agreement.' });
   }
   if (S.module('enablement')) {
-    const course = await db.insert('enablement_courses', { title: 'Partner basics (sample)', url: 'https://docs.oneofficeautomation.com/', description: 'Start here.', levels: '[]', certifies: 1, active: 1, sort: 0, created_at: now(), updated_at: now() });
+    const course = await db.insert('enablement_courses', { title: 'Partner basics (sample)', url: 'https://training.example.test/partner-basics', description: 'Start here.', levels: '[]', certifies: 1, active: 1, sort: 0, created_at: now(), updated_at: now() });
     await db.insert('enablement_certificates', { company_id: acme, member_email: 'tara@acme.example.test', person_name: 'Tara (sample)', course_id: course, issued_on: day(-30), expires_on: day(335), status: 'valid', created_at: now() });
   }
   if (S.module('levels')) {

@@ -41,7 +41,7 @@ export const enablementModule = {
   ]),
   roles: staffRoles({ 'enablement.view': ['partner_manager', 'channel_sales', 'readonly'], 'enablement.manage': ['partner_manager'] }),
   counts,
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/learning', label: 'Learning', perm: 'enablement.view', order: 30 }]), ...partnerMenu(ctx, [{ href: '/learning', label: 'Learning', what: 'enablement', order: 30 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/learning', label: 'Learning', group: 'Grow', perm: 'enablement.view', order: 30 }]), ...partnerMenu(ctx, [{ href: '/learning', label: 'Learning', group: 'Grow', what: 'enablement', order: 30 }])],
   tiles: (ctx) => [
     has(ctx.user, 'enablement.view') && { href: '/staff/learning', icon: 'book', title: 'Courses and certificates', desc: 'Courses for partners and who is certified.' },
     ctx.partner && { href: '/learning', icon: 'book', title: 'Learning', desc: 'Courses and your team’s certificates.' },
@@ -80,7 +80,7 @@ export const enablementModule = {
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Learning'], title: 'Courses and certificates', lead: 'Courses are links; certificates count towards partner levels while they are valid.' }),
         body: html`<section class="card"><h2>Courses</h2>${grid(list, [{ label: 'Course', cell: (c) => html`<a href="${c.url}" rel="noopener">${c.title}</a>` }, { label: 'Certifies', cell: (c) => (Number(c.certifies) ? 'Yes' : '') }, { label: 'In use', cell: (c) => (Number(c.active) ? 'Yes' : 'No') },
   ...(manage ? [{ label: '', cell: (c) => form(ctx, `/staff/learning/courses/${c.id}`, html`<input type="hidden" name="active" value="${Number(c.active) ? '0' : '1'}">${button(Number(c.active) ? 'Hide' : 'Show', { kind: 'secondary small' })}`, { cls: 'inline' }) }] : [])], { empty: 'No courses yet.' })}
-${manage ? html`<details><summary>Add a course</summary>${form(ctx, '/staff/learning/courses', html`<div class="row">${field('Title', input('title', '', { required: true }))} ${field('Link', input('url', '', { type: 'url', required: true, max: 500, placeholder: 'https://docs.oneofficeautomation.com/…' }))}</div>
+${manage ? html`<details><summary>Add a course</summary>${form(ctx, '/staff/learning/courses', html`<div class="row">${field('Title', input('title', '', { required: true }))} ${field('Link', input('url', '', { type: 'url', required: true, max: 500, placeholder: 'https://…' }))}</div>
 ${field('About', textarea('description', '', { rows: 3, max: 2000 }))}${field('For levels (none ticked: everyone)', await listChecks(S, 'partner_levels', 'levels', []))}${checkbox('certifies', true, 'Passing it gives a certificate')}<p>${button('Add')}</p>`)}</details>` : ''}</section>
 <section class="card"><h2>Certificates</h2>${filters('/staff/learning', select('company', [{ value: '', label: 'Any partner' }, ...all.map((c) => ({ value: c.id, label: c.name }))], company ?? ''))}<p class="actions">${csvLink(ctx)}</p>${certTable(ctx, rows, names, titles, true)}
 ${manage ? html`<details><summary>Record a certificate</summary>${form(ctx, '/staff/learning/certificates', html`<div class="row">${field('Company', select('company_id', all.map((c) => ({ value: c.id, label: c.name })), company ?? ''))} ${field('Course', select('course_id', list.map((c) => ({ value: c.id, label: c.title })), ''))}</div>

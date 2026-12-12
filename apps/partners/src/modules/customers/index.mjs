@@ -58,7 +58,7 @@ export function createCustomersModule() {
     // the interface (contract.md)
     list, count, licences,
 
-    menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/customers', label: 'Customers', perm: 'customers.view', order: 23 }]), ...partnerMenu(ctx, [{ href: '/customers', label: 'Customers', what: 'customers', order: 23 }])],
+    menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/customers', label: 'Customers', group: 'Sell', perm: 'customers.view', order: 23 }]), ...partnerMenu(ctx, [{ href: '/customers', label: 'Customers', group: 'Sell', what: 'customers', order: 23 }])],
     tiles: (ctx) => [
       has(ctx.user, 'customers.view') && { href: '/staff/customers', icon: 'user', title: 'Customers', desc: 'The end customers of every partner.' },
       ctx.partner && partnerCan(ctx.partner, 'customers') && { href: '/customers', icon: 'user', title: 'Your customers', desc: 'Customers you look after, and their licences.' },

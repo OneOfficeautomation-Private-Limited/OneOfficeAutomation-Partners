@@ -57,7 +57,7 @@ export const incentivesModule = {
     { key: 'incentives.decided', label: 'Incentive claim decided (to the partner)', subject: 'Your claim of {{amount}}: {{decision}}', body: 'Hello,\n\nYour incentive claim of {{amount}} is {{decision}}.{{reason}}\nSee it: {{site}}/incentives\n' },
   ],
   totals,
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/incentives', label: 'Incentives', perm: 'incentives.view', order: 32 }]), ...partnerMenu(ctx, [{ href: '/incentives', label: 'Incentives', what: 'incentives', order: 32 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/incentives', label: 'Incentives', group: 'Sell', perm: 'incentives.view', order: 32 }]), ...partnerMenu(ctx, [{ href: '/incentives', label: 'Incentives', group: 'Sell', what: 'incentives', order: 32 }])],
   tiles: (ctx) => [
     has(ctx.user, 'incentives.view') && { href: '/staff/incentives', icon: 'coin', title: 'Incentives', desc: 'Records, claims and statements. No payments here.' },
     ctx.partner && ['partner_admin', 'finance'].includes(ctx.partner.role) && { href: '/incentives', icon: 'coin', title: 'Incentives', desc: 'Your commission and fund records, claims and statements.' },

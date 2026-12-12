@@ -85,6 +85,8 @@ export const partnerContextModule = {
   routes(r) {
     r.use(async (req, res, next) => {
       if (req.ctx?.user && !req.path.startsWith('/api/')) await loadPartner(req.ctx);
+      // the shared frame's line under the name: the partner company and the person's partner role
+      if (req.ctx?.partner?.company) req.ctx.frameDetail = [req.ctx.partner.company.name, partnerRoleLabel(req.ctx.partner.role)].filter(Boolean).join(' · ');
       next();
     });
   },

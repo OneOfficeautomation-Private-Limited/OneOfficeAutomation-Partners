@@ -169,7 +169,7 @@ export const teamModule = {
   // the interface (contract.md)
   membership, members, emails, invite, remove,
 
-  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/people', label: 'People', perm: 'team.view', order: 21 }]), ...partnerMenu(ctx, [{ href: '/team', label: 'Team', what: 'team', order: 21 }])],
+  menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/people', label: 'People', group: 'Partners', perm: 'team.view', order: 21 }]), ...partnerMenu(ctx, [{ href: '/team', label: 'Team', group: 'Company', what: 'team', order: 21 }])],
   tiles: (ctx) => [
     has(ctx.user, 'team.view') && { href: '/staff/people', icon: 'users', title: 'Partner people', desc: 'Everyone in every partner company, and their roles.' },
     ctx.partner && { href: '/team', icon: 'users', title: 'Your team', desc: 'The people of your company and their partner roles.' },
