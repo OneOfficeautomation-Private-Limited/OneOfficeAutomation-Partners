@@ -107,3 +107,38 @@ test('every menu entry has an icon; built-in roles name their shared role; Regis
   assert.equal(sharedRoleOf(staffRoles().find((r) => r.code === 'member')).code, 'member');
   assert.deepEqual(P.S.config.site.signIn, ['register', 'customer', 'employee']);
 });
+
+test('the partner\'s own team in the kit: filters, numbering, chips, and the admin keeps each row\'s forms', async () => {
+  const big = await P.partnerCompany('Big Ltd', { people: { partner_admin: 'admin@big.test' } });
+  for (let i = 1; i <= 27; i++) {
+    const n = String(i).padStart(2, '0');
+    await P.db.insert('team_members', { company_id: big.id, email: `p${n}@big.test`, name: `Person ${n}`, role: i % 2 ? 'sales' : 'technical', status: i > 25 ? 'invited' : 'active', created_at: now(), updated_at: now() });
+  }
+  await P.db.insert('team_members', { company_id: two.id, email: 'other@two.test', name: 'Other', role: 'sales', status: 'active', created_at: now(), updated_at: now() });
+  const a = await P.signedIn('admin@big.test');
+  const first = (await a.text('/team')).body;
+  assert.match(first, /class="ok-page-kit"/);
+  assert.deepEqual(numbers(first), Array.from({ length: 25 }, (_, i) => i + 1));
+  assert.doesNotMatch(first, /other@two\.test/);
+  assert.deepEqual(numbers((await a.text('/team?page=2')).body), [26, 27, 28]);
+  // each row keeps its forms: change role, remove (and invite again when .com did not grant access)
+  assert.match(first, /action="\/team\/\d+\/role"/);
+  assert.match(first, /action="\/team\/\d+\/remove"/);
+  assert.match(first, /<h2>Invite a person<\/h2>/);
+  assert.doesNotMatch(first, /\sstyle=/i);
+  assert.doesNotMatch(first, /<script(?![^>]*\ssrc=)[^>]*>/i);
+  const f = (await a.text('/team?role=technical&status=invited')).body;
+  assert.deepEqual(numbers(f), [1]);
+  assert.match(f, /p26@big\.test/);
+  assert.match(f, /class="ok-chip">Partner role: Technical<a href="\/team\?status=invited"/);
+  assert.match(f, /class="ok-chip">Status: Invited<a href="\/team\?role=technical"/);
+  assert.match((await a.text('/team?status=invited')).body, /<span>Sales<\/span><span class="ok-n">1<\/span>/);
+  const csv = await (await a.go('/team.csv?role=technical')).text();
+  assert.match(csv, /p02@big\.test/);
+  assert.doesNotMatch(csv, /p01@big\.test|two\.test/);
+  // a person who is not partner admin sees the list without the forms
+  await P.db.run("UPDATE team_members SET user_id = ? WHERE email = 'p03@big.test'", [await P.person('p03@big.test')]);
+  const plain = (await (await P.signedIn('p03@big.test')).text('/team')).body;
+  assert.match(plain, /class="ok-page-kit"/);
+  assert.doesNotMatch(plain, /action="\/team\/\d+\/(role|remove)"/);
+});

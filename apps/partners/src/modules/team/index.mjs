@@ -11,7 +11,7 @@ import { validEmail } from '@ooa-portals/portal-core/mail.mjs';
 import { form, input, button, table as grid, when, heroSlim } from '@ooa-portals/portal-core/ui.mjs';
 import { needService } from '../../lib/servicekeys.mjs';
 import { sharedRoleOf } from '@ooa-portals/portal-frame/roles.mjs';
-import { listState, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
+import { listState, applyList, sqlPage, sqlCounts, filterGroup, listPage, cell } from '../../lib/listpage.mjs';
 import { sendCsv } from '../../lib/csv.mjs';
 import { changes } from '../../lib/audit.mjs';
 import { staffPermissions, staffRoles, needPartner, partnerMenu, staffMenu, partnerCan, PARTNER_ROLES, PARTNER_ROLE_CODES, partnerRoleLabel, PARTNER_SHARED, STAFF_ROLES, STAFF_ROLE_CODES } from '../../lib/people.mjs';
@@ -350,18 +350,47 @@ ${grid(people, [
     });
 
     // ---------- the partner's own team ----------
+    // The partner's own team (page kit, look A): search, status / partner role filters, sort, grouped by partner role,
+    // numbered, paged. A company's team is small, so it is read once (own company only) and the rest is done on the
+    // rows. A partner admin keeps each row's forms: change role, invite again, remove.
     r.get(['/team', '/team.csv'], needPartner('team'), async (req, res) => {
       const ctx = req.ctx;
       const p = ctx.partner;
       const list = await members(S, p.company_id);
-      if (wantsCsv(req)) return sendCsv(res, 'team', list, [['Name', (m) => m.name], ['E-mail', (m) => m.email], ['Partner role', (m) => partnerRoleLabel(m.role)], ['Status', (m) => m.status], ['Joined', (m) => m.joined_at]]);
       const manage = partnerCan(p, 'team.manage');
-      const inv = manage ? await lastInvites(S, list.map((m) => m.id)) : new Map();
-      render(ctx, {
-        title: 'Team', wide: true,
-        hero: heroSlim({ crumbs: [['/', 'Home'], 'Team'], title: `${p.company.name}: team`, lead: manage ? 'Invite colleagues with their work e-mail. They sign in with a oneofficeautomation.com account.' : 'The people of your company. Your partner admin invites colleagues.' }),
-        body: html`<p class="actions">${csvLink(ctx)}</p>${peopleTable(ctx, list, inv, manage ? '/team' : null)}${manage ? html`<section class="card">${inviteForm(ctx, '/team/invite')}</section>` : ''}`,
+      const STATUS = [{ value: 'active', label: 'Active' }, { value: 'invited', label: 'Invited' }];
+      const ROLES = PARTNER_ROLES.map(([value, label]) => ({ value, label }));
+      const filters = [{ name: 'role', label: 'Partner role', options: ROLES }, { name: 'status', label: 'Status', options: STATUS }];
+      const sort = { name: 'sort', label: 'Sort', options: [{ value: 'name', label: 'Name' }, { value: 'joined', label: 'Joined last' }] };
+      const sorts = { name: (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')) || a.email.localeCompare(b.email), joined: (a, b) => String(b.joined_at ?? '').localeCompare(String(a.joined_at ?? '')) };
+      const state = listState(req.query, { filters, sort });
+      const searchIn = ['name', 'email'];
+      if (wantsCsv(req)) {
+        const rows = applyList(list, { ...state, page: 1, perPage: 1e9 }, { searchIn, filters, sorts }).rows;
+        return sendCsv(res, 'team', rows, [['Name', (m) => m.name], ['E-mail', (m) => m.email], ['Partner role', (m) => partnerRoleLabel(m.role)], ['Status', (m) => m.status], ['Joined', (m) => m.joined_at]]);
+      }
+      const result = applyList(list, state, { searchIn, filters, sorts });
+      const inv = manage ? await lastInvites(S, result.rows.map((m) => m.id)) : new Map();
+      const counted = applyList(list, { ...state, filters: { ...state.filters, role: undefined }, page: 1, perPage: 1e9 }, { searchIn, filters }).rows;
+      const counts = Object.fromEntries(ROLES.map((o) => [o.value, counted.filter((m) => m.role === o.value).length]));
+      const page = listPage(ctx, {
+        base: '/team', eyebrow: 'Company', title: `${p.company.name}: team`,
+        intro: manage ? 'Invite colleagues with their work e-mail. They sign in with a oneofficeautomation.com account.' : 'The people of your company. Your partner admin invites colleagues.',
+        badges: [`${list.filter((m) => m.status === 'active').length} active`, `${list.filter((m) => m.status === 'invited').length} invited`], actions: cell(csvLink(ctx)),
+        search: { placeholder: 'Name or e-mail' }, filters, sort, state, result,
+        groups: [filterGroup('/team', req.query, state, { label: 'Partner role', name: 'role', options: ROLES, counts })], groupsLabel: 'Partner role',
+        columns: [
+          { key: 'name', label: 'Person', width: 26, cls: 'wrap', html: (m) => cell(html`${m.name} <span class="muted small">${m.email}</span>`) },
+          { key: 'role', label: 'Partner role', width: 20, html: (m) => cell(manage ? form(ctx, `/team/${m.id}/role`, html`${roleSelect(m.role)} ${button('Change', { kind: 'secondary small' })}`, { cls: 'inline' }) : partnerRoleLabel(m.role)) },
+          { key: 'status', label: 'Status', width: 10, html: (m) => cell(statusBadge(m.status)) },
+          ...(manage ? [
+            { key: 'com', label: 'Access on .com', width: 16, html: (m) => cell(inv.get(m.id) ? html`${statusBadge(inv.get(m.id).com_status)} <span class="muted small">${when(ctx, inv.get(m.id).sent_at)}</span>` : '') },
+            { key: 'act', label: 'Action', width: 18, html: (m) => cell(html`${inv.get(m.id) && inv.get(m.id).com_status !== 'granted' ? form(ctx, `/team/${m.id}/again`, button('Invite again', { kind: 'secondary small' }), { cls: 'inline' }) : ''} ${form(ctx, `/team/${m.id}/remove`, button('Remove', { kind: 'secondary small' }), { cls: 'inline' })}`) },
+          ] : []),
+        ],
+        empty: { title: 'Nobody yet.' },
       });
+      render(ctx, { title: 'Team', wide: true, body: html`${page}${manage ? html`<section class="card">${inviteForm(ctx, '/team/invite')}</section>` : ''}` });
     });
     r.post('/team/invite', needPartner('team.manage'), async (req, res) => {
       const ctx = req.ctx;
