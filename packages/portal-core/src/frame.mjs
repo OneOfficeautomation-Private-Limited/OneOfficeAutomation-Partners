@@ -27,7 +27,7 @@ export function framePage(ctx, { title, content, next = '', actions = '' }) {
   return renderFrame({
     portal,
     home: '/',
-    path: ctx.path ?? '/',
+    path: ctx.req?.originalUrl ?? ctx.path ?? '/',
     title,
     tree: treeFromMenu(ctx.menu ?? []),
     user: u ? { name: u.name, detail: ctx.frameDetail ?? u.frameDetail ?? '' } : null,
