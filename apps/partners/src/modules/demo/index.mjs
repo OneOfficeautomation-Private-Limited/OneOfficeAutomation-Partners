@@ -1,7 +1,9 @@
 // demo: not-for-resale licences for partners (design: partners portal, addition 1). A partner asks for one per product;
 // the number open at once is limited by level (setting demo.limits). Staff approve: the licences portal issues the key
-// (POST /api/service/demo-licences, key SERVICE_KEY_LICENSES) or, when it is not connected, staff paste the key. A
-// licence runs demo.days and can be extended demo.extensions times. A daily job reminds before the end and expires it.
+// (POST /api/service/demo-licences, key SERVICE_KEY_LICENSES) or, when it is not connected, staff paste the key. The
+// licences portal signs the licence on the owner's PC, so its key usually comes later: a job collects it
+// (GET /api/service/demo-licences/:id) and tells the partner. A licence runs demo.days and can be extended
+// demo.extensions times. A job reminds before the end and expires it.
 import { html, field } from '@ooa-portals/portal-core/html.mjs';
 import { render, need, str, int, notFound } from '@ooa-portals/portal-core/app.mjs';
 import { now, table } from '@ooa-portals/portal-core/db.mjs';
@@ -24,13 +26,35 @@ export async function limitFor(S, level) {
 }
 const openCount = async (S, companyId) => Number((await S.db.get(`SELECT COUNT(*) AS n FROM demo_requests WHERE company_id = ? AND status IN ('submitted', 'approved')`, [companyId]))?.n ?? 0);
 
-/** Asks the licences portal for a demo key. Returns { key, ref, ends_on } or { problem }. */
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Asks the licences portal for a demo licence. Returns { key (null while it waits to be signed), ref, ends_on } or { problem }. */
 async function issue(S, d, company, days) {
   const k = S.config.serviceKeys?.licenses;
   if (!k) return { problem: 'The licences portal is not connected: paste the key.' };
-  const got = await callService(S, `${S.config.links.licenses}/api/service/demo-licences`, { key: k, method: 'POST', body: { partner: company.code, product: d.product === 'other' ? d.product_other : d.product, days, request: d.id } });
-  if (got.status >= 200 && got.status < 300 && got.body?.key) return { key: String(got.body.key).slice(0, 4000), ref: got.body.id ? String(got.body.id).slice(0, 60) : null, ends_on: /^\d{4}-\d{2}-\d{2}$/.test(got.body.ends_on ?? '') ? got.body.ends_on : null };
-  return { problem: `The licences portal did not issue a key (${got.status || got.error}): paste the key.` };
+  const got = await callService(S, `${S.config.links.licenses}/api/service/demo-licences`, { key: k, method: 'POST', body: { partner: company.code, partner_name: company.name, product: d.product === 'other' ? d.product_other : d.product, days, request: d.id } });
+  const b = got.body ?? {};
+  if (got.status >= 200 && got.status < 300 && (b.key || b.id)) {
+    return { key: b.key ? String(b.key).slice(0, 200000) : null, ref: b.id ? String(b.id).slice(0, 60) : null, ends_on: DAY_RE.test(b.ends_on ?? '') ? b.ends_on : null };
+  }
+  return { problem: `The licences portal did not take the request (${got.status || got.error}): paste the key.` };
+}
+
+/** Collects the keys the licences portal has signed since; tells the partner. Returns how many came. */
+export async function collectKeys(S) {
+  const k = S.config.serviceKeys?.licenses;
+  if (!k) return 0;
+  let n = 0;
+  const team = S.module('team');
+  for (const d of await S.db.all("SELECT * FROM demo_requests WHERE status = 'approved' AND issued_by = 'licences' AND licence_key IS NULL AND licence_ref IS NOT NULL")) {
+    const got = await callService(S, `${S.config.links.licenses}/api/service/demo-licences/${encodeURIComponent(d.licence_ref)}`, { key: k });
+    if (got.status !== 200 || got.body?.status !== 'signed' || !got.body?.key) continue;
+    await S.db.update('demo_requests', d.id, { licence_key: String(got.body.key).slice(0, 200000), updated_at: now() });
+    await S.audit(null, 'demo.key_collected', 'demo', d.id, { licence: d.licence_ref });
+    const product = await listLabel(S, 'demo_products', d.product, d.product_other);
+    for (const to of team ? await team.emails(S, d.company_id, ['partner_admin', 'technical']) : []) await S.mail.queue({ to, template: 'demo.key_ready', vars: { product, until: d.ends_on } });
+    n += 1;
+  }
+  return n;
 }
 
 export const demoModule = {
@@ -59,9 +83,11 @@ export const demoModule = {
   templates: [
     { key: 'demo.requested', label: 'Demo licence asked for (to the partner team)', subject: 'Demo licence for {{company}}', body: '{{company}} asks for a demo licence of {{product}}.\nDecide: {{site}}/staff/demo\n' },
     { key: 'demo.decided', label: 'Demo licence decided (to the partner)', subject: 'Your demo licence of {{product}}: {{decision}}', body: 'Hello,\n\nYour demo licence of {{product}} is {{decision}}.{{detail}}\nSee it: {{site}}/demo\n' },
+    { key: 'demo.key_ready', label: 'Demo licence key ready (to the partner)', subject: 'Your demo licence key for {{product}} is ready', body: 'Hello,\n\nThe key for your demo licence of {{product}} is ready. It runs until {{until}}. Not for resale.\nShow it: {{site}}/demo\n' },
     { key: 'demo.expiring', label: 'Demo licence ends soon', subject: 'Your demo licence of {{product}} ends on {{until}}', body: 'Hello,\n\nYour demo licence of {{product}} ends on {{until}}. Ask to extend it: {{site}}/demo\n' },
   ],
   limitFor,
+  collectKeys,
   menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/demo', label: 'Demo licences', icon: 'key', group: 'Sell', perm: 'demo.view', order: 25 }]), ...partnerMenu(ctx, [{ href: '/demo', label: 'Demo licences', icon: 'key', group: 'Sell', what: 'demo', order: 25 }])],
   tiles: (ctx) => [
     has(ctx.user, 'demo.view') && { href: '/staff/demo', icon: 'key', title: 'Demo licences', desc: 'Not-for-resale licences partners asked for.' },
@@ -82,7 +108,7 @@ export const demoModule = {
         await S.audit(null, 'demo.expire', 'demo', d.id, { ends_on: d.ends_on });
       }
     },
-  }],
+  }, { name: 'demo-keys', every: 15 * 60000, run: (S) => collectKeys(S) }],
 
   routes(r, S) {
     const db = S.db;
@@ -112,7 +138,7 @@ export const demoModule = {
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Demo licences'], title: 'Demo licences', lead: `Not for resale. ${days} days each. ${connected ? 'Keys come from the licences portal.' : 'The licences portal is not connected: paste each key when you approve.'}` }),
         body: html`${statTiles([['to decide', count('submitted')], ['running', count('approved')], ['extensions asked', rows.filter((d) => d.status === 'approved' && d.extend_asked_at).length]])}
 <section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Request', cell: (d) => html`<strong>${names.get(d.company_id) ?? ''}</strong>: ${labels.get(d.id)}<br><span class="muted small">${d.purpose}${d.customer ? ` · for ${d.customer}` : ''}</span><div>${actions(d)}</div>` },
-  { label: 'Status', cell: (d) => html`${statusBadge(d.status)}${d.extend_asked_at && d.status === 'approved' ? html` ${statusBadge('extension asked')}` : ''}${d.ends_on ? html`<br><span class="muted small">ends ${d.ends_on}</span>` : ''}` }], { empty: 'No demo licences asked for yet.' })}</section>`,
+  { label: 'Status', cell: (d) => html`${statusBadge(d.status)}${d.extend_asked_at && d.status === 'approved' ? html` ${statusBadge('extension asked')}` : ''}${d.ends_on ? html`<br><span class="muted small">ends ${d.ends_on}</span>` : ''}${d.status === 'approved' && !d.licence_key ? html`<br><span class="muted small">key being signed</span>` : ''}` }], { empty: 'No demo licences asked for yet.' })}</section>`,
       });
     });
     r.post('/staff/demo/:id', need('demo.decide'), async (req, res) => {
@@ -143,7 +169,7 @@ export const demoModule = {
       await ctx.audit(`demo.${decision}`, 'demo', d.id, { ...changes(d, shown), ...(k ? { key: 'set' } : {}) });
       const team = S.module('team');
       const words = { approve: 'approved', decline: 'declined', extend: 'extended', revoke: 'revoked' }[decision];
-      const detail = after.ends_on ? ` It runs until ${after.ends_on}.` : after.reason ? ` Reason: ${after.reason}` : '';
+      const detail = (after.ends_on ? ` It runs until ${after.ends_on}.` : after.reason ? ` Reason: ${after.reason}` : '') + (decision === 'approve' && !after.licence_key ? ' The key is being signed: we will e-mail you when it is ready.' : '');
       for (const to of team ? await team.emails(S, d.company_id, ['partner_admin', 'technical']) : []) await S.mail.queue({ to, template: 'demo.decided', vars: { product: await productOf(d), decision: words, detail } });
       await ctx.redirect('/staff/demo', `Demo licence ${words}.`);
     });
@@ -162,9 +188,9 @@ export const demoModule = {
       render(ctx, {
         title: 'Demo licences', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Demo licences'], title: 'Demo licences', lead: `For demos and trials only, not for resale. Your level allows ${limit} at once; ${open} open now.` }),
-        body: html`${shown ? html`<section class="card"><h2>Licence key: ${labels.get(shown.id)}</h2><textarea readonly rows="4" aria-label="Licence key">${shown.licence_key ?? ''}</textarea><p class="muted small">Not for resale. Runs until ${shown.ends_on}.</p></section>` : ''}
+        body: html`${shown ? html`<section class="card"><h2>Licence key: ${labels.get(shown.id)}</h2>${shown.licence_key ? html`<textarea readonly rows="4" aria-label="Licence key">${shown.licence_key}</textarea>` : html`<p>The licence is being signed. We will e-mail you when the key is ready.</p>`}<p class="muted small">Not for resale. Runs until ${shown.ends_on}.</p></section>` : ''}
 <section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Licence', cell: (d) => html`<strong>${labels.get(d.id)}</strong><br><span class="muted small">${d.purpose}</span>
-<div>${d.status === 'approved' ? html`<a class="btn secondary small" href="/demo?key=${d.id}">Show key</a> ${!d.extend_asked_at && Number(d.extensions) < maxExt ? form(ctx, `/demo/${d.id}/extend`, button('Ask to extend', { kind: 'secondary small' }), { cls: 'inline' }) : d.extend_asked_at ? html`<span class="muted small">Extension asked</span>` : ''}` : d.reason ? html`<span class="small">${d.reason}</span>` : ''}</div>` },
+<div>${d.status === 'approved' ? html`<a class="btn secondary small" href="/demo?key=${d.id}">${d.licence_key ? 'Show key' : 'Key: being signed'}</a> ${!d.extend_asked_at && Number(d.extensions) < maxExt ? form(ctx, `/demo/${d.id}/extend`, button('Ask to extend', { kind: 'secondary small' }), { cls: 'inline' }) : d.extend_asked_at ? html`<span class="muted small">Extension asked</span>` : ''}` : d.reason ? html`<span class="small">${d.reason}</span>` : ''}</div>` },
   { label: 'Status', cell: (d) => html`${statusBadge(d.status)}${d.ends_on ? html`<br><span class="muted small">ends ${d.ends_on}</span>` : ''}` }], { empty: 'No demo licences yet.' })}
 ${open < limit && p.company.status === 'active' ? html`<details><summary>Ask for a demo licence</summary>${form(ctx, '/demo', html`${field('Product', await listChoice(S, 'demo_products', 'product', ''))}${field('What it is for', textarea('purpose', '', { rows: 3, required: true, max: 2000 }))}${field('Customer (if it is for a trial)', input('customer', '', { max: 200 }))}<p>${button('Ask')}</p>`)}</details>` : html`<p class="muted">${p.company.status === 'active' ? 'You have as many open as your level allows.' : 'Your company must be active to ask.'}</p>`}</section>`,
       });

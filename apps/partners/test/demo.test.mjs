@@ -83,6 +83,38 @@ test('the key from the licences portal', async () => {
   assert.equal(svc.calls[0].body.days, 90);
 });
 
+test('a key the licences portal signs later is collected and the partner told', async () => {
+  let signed = false;
+  const svc = fakeService((url, body) => {
+    if (url.endsWith('/api/service/demo-licences')) return [202, { id: 'LIC-2026-0007', status: 'waiting', starts_on: '2026-12-14', ends_on: '2027-03-13' }];
+    if (url.endsWith('/api/service/demo-licences/LIC-2026-0007')) return [200, signed ? { id: 'LIC-2026-0007', status: 'signed', key: '{"format":"ooa-license-1"}' } : { id: 'LIC-2026-0007', status: 'waiting' }];
+    return [404, {}];
+  });
+  const { P, one } = await portal({ SERVICE_KEY_LICENSES: KEY_LICENSES }, svc.fetch);
+  const t = await P.signedIn('tech@one.test');
+  await t.post('/demo', { product: 'platform', purpose: 'Demo' }, '/demo');
+  const d = await P.db.get('SELECT * FROM demo_requests');
+  await (await P.signedIn('pm@x.test')).post(`/staff/demo/${d.id}`, { decision: 'approve' }, '/staff/demo');
+  let row = await P.db.get('SELECT * FROM demo_requests WHERE id = ?', [d.id]);
+  assert.equal(row.status, 'approved');
+  assert.equal(row.licence_key, null);
+  assert.equal(row.licence_ref, 'LIC-2026-0007');
+  assert.equal(row.ends_on, '2027-03-13');
+  assert.equal(svc.calls[0].body.partner_name, 'One Ltd');
+  assert.equal(svc.calls[0].body.partner, one.code);
+  assert.match((await t.text(`/demo?key=${d.id}`)).body, /being signed/);
+  const collect = P.S.module('demo').collectKeys;
+  assert.equal(await collect(P.S), 0);
+  signed = true;
+  assert.equal(await collect(P.S), 1);
+  row = await P.db.get('SELECT * FROM demo_requests WHERE id = ?', [d.id]);
+  assert.match(row.licence_key, /ooa-license-1/);
+  assert.equal(await collect(P.S), 0);
+  assert.match((await t.text(`/demo?key=${d.id}`)).body, /ooa-license-1/);
+  const mail = await P.db.all("SELECT * FROM mail_outbox WHERE template = 'demo.key_ready'");
+  assert.ok(mail.length >= 1);
+});
+
 test('DEMO=off: its pages 404; deals still work', async () => {
   await checkSwitchedOff('DEMO', ['/staff/demo', '/demo'], '/staff/deals');
 });
