@@ -22,7 +22,8 @@
         "levels.view": "all",
         "news.requests": "all",
         "reports.view": "all",
-        "certs.view": "all"
+        "certs.view": "all",
+        "demo.view": "all"
       }
     },
     {
@@ -70,7 +71,9 @@
         "compliance.manage": "all",
         "reports.view": "all",
         "certs.view": "all",
-        "certs.manage": "all"
+        "certs.manage": "all",
+        "demo.view": "all",
+        "demo.decide": "all"
       }
     },
     {
@@ -89,7 +92,8 @@
         "incentives.view": "all",
         "compliance.view": "all",
         "reports.view": "all",
-        "certs.view": "all"
+        "certs.view": "all",
+        "demo.view": "all"
       }
     },
     {
@@ -125,6 +129,8 @@
         "integrations.manage": "all",
         "certs.view": "all",
         "certs.manage": "all",
+        "demo.view": "all",
+        "demo.decide": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -187,6 +193,22 @@
     {
       "key": "deals.view",
       "label": "See the deals of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "demo.decide",
+      "label": "Approve, decline, extend and revoke demo licences",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "demo.view",
+      "label": "See demo licence requests of every partner",
       "group": "Partners",
       "scopes": [
         "all"
