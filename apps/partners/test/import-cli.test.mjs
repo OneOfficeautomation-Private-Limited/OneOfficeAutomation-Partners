@@ -67,8 +67,20 @@ test('sending to the running portal: counts and checksum; a wrong key is refused
 });
 
 test('--direct writes into the database in the settings; a second run makes no duplicates', async () => {
+  // SQLite locally and in the SQLite job; on MySQL (where Node 20 has no SQLite) the second test database, emptied first
+  const mysql = process.env.TEST_DB === 'mysql';
   const data = path.join(dir, 'data');
-  const env = { PARTNERS_DATA_DIR: data };
+  const dbCfg = mysql
+    ? { dialect: 'mysql', host: process.env.DB_HOST ?? '127.0.0.1', port: Number(process.env.DB_PORT ?? 3306), user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME_2 }
+    : { dialect: 'sqlite', file: path.join(data, 'partners.sqlite') };
+  const env = mysql
+    ? { PARTNERS_DATA_DIR: data, DB_DIALECT: 'mysql', DB_HOST: dbCfg.host, DB_PORT: String(dbCfg.port), DB_USER: dbCfg.user, DB_PASSWORD: dbCfg.password, DB_NAME: dbCfg.database }
+    : { PARTNERS_DATA_DIR: data };
+  if (mysql) {
+    assert.match(dbCfg.database ?? '', /_test$/, 'DB_NAME_2 must be a test database (it is emptied)');
+    const db = await createDb(dbCfg);
+    try { for (const row of await db.all('SHOW TABLES')) await db.exec(`DROP TABLE \`${Object.values(row)[0]}\``); } finally { await db.close(); }
+  }
   const first = await run([path.join(dir, 'export.json'), '--direct'], env);
   assert.equal(first.code, 0, first.stderr);
   assert.match(first.stdout, /^Imported: 2 orgs/m);
@@ -76,8 +88,8 @@ test('--direct writes into the database in the settings; a second run makes no d
   assert.equal(second.code, 0, second.stderr);
   const sum = (o) => o.stdout.match(/Checksum of the ids: (\w+)/)[1];
   assert.equal(sum(second), sum(first));
-  const db = await createDb({ dialect: 'sqlite', file: path.join(data, 'partners.sqlite') });
+  const db = await createDb(dbCfg);
   try {
-    assert.equal(Number((await db.get("SELECT COUNT(*) AS n FROM orgs_companies WHERE name LIKE 'Cli %'")).n), 2);
+    assert.deepEqual((await db.all("SELECT name FROM orgs_companies WHERE name LIKE 'Cli %' ORDER BY name")).map((r) => r.name), ['Cli One', 'Cli Two']);
   } finally { await db.close(); }
 });
