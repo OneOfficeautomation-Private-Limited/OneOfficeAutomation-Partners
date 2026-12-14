@@ -22,6 +22,7 @@ import { integrationsModule } from './integrations/index.mjs';
 import { certsModule } from './certs/index.mjs';
 import { demoModule } from './demo/index.mjs';
 import { renewalsModule } from './renewals/index.mjs';
+import { leadsModule } from './leads/index.mjs';
 
 // Single sign-on first: when it is on, its routes answer /signin and the password pages before accounts does.
 // A person made by their first sign-in is announced (person.created); the team module links them to their invitation.
@@ -37,7 +38,7 @@ export const allModules = [
   orgsModule, teamModule, onboardingModule, dealsModule, customersModule,
   enablementModule, levelsModule, incentivesModule, libraryModule, newsModule, complianceModule, reportsModule,
   integrationsModule,
-  certsModule, demoModule, renewalsModule,
+  certsModule, demoModule, renewalsModule, leadsModule,
   adminCore, accessModule,
 ];
 

@@ -25,7 +25,9 @@
         "certs.view": "all",
         "demo.view": "all",
         "renewals.view": "all",
-        "renewals.manage": "all"
+        "renewals.manage": "all",
+        "leads.view": "all",
+        "leads.manage": "all"
       }
     },
     {
@@ -78,7 +80,9 @@
         "demo.view": "all",
         "demo.decide": "all",
         "renewals.view": "all",
-        "renewals.manage": "all"
+        "renewals.manage": "all",
+        "leads.view": "all",
+        "leads.manage": "all"
       }
     },
     {
@@ -99,7 +103,8 @@
         "reports.view": "all",
         "certs.view": "all",
         "demo.view": "all",
-        "renewals.view": "all"
+        "renewals.view": "all",
+        "leads.view": "all"
       }
     },
     {
@@ -139,6 +144,8 @@
         "demo.decide": "all",
         "renewals.view": "all",
         "renewals.manage": "all",
+        "leads.view": "all",
+        "leads.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -249,6 +256,22 @@
     {
       "key": "incentives.view",
       "label": "See incentives, claims and statements of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "leads.manage",
+      "label": "Add leads and offer them to partners",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "leads.view",
+      "label": "See every lead",
       "group": "Partners",
       "scopes": [
         "all"
