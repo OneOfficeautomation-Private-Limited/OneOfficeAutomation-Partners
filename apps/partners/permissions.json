@@ -30,7 +30,8 @@
         "leads.manage": "all",
         "scorecard.view": "all",
         "scorecard.manage": "all",
-        "finder.view": "all"
+        "finder.view": "all",
+        "tickets.view": "all"
       }
     },
     {
@@ -94,7 +95,9 @@
         "scorecard.view": "all",
         "scorecard.manage": "all",
         "finder.view": "all",
-        "finder.manage": "all"
+        "finder.manage": "all",
+        "tickets.view": "all",
+        "tickets.manage": "all"
       }
     },
     {
@@ -119,7 +122,8 @@
         "leads.view": "all",
         "funds.view": "all",
         "scorecard.view": "all",
-        "finder.view": "all"
+        "finder.view": "all",
+        "tickets.view": "all"
       }
     },
     {
@@ -167,6 +171,8 @@
         "scorecard.manage": "all",
         "finder.view": "all",
         "finder.manage": "all",
+        "tickets.view": "all",
+        "tickets.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -469,6 +475,22 @@
     {
       "key": "team.view",
       "label": "See the people of every partner company",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "tickets.manage",
+      "label": "Match partner customers to support organisations",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "tickets.view",
+      "label": "See support tickets partners raised for customers",
       "group": "Partners",
       "scopes": [
         "all"
