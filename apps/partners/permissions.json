@@ -21,7 +21,17 @@
         "enablement.view": "all",
         "levels.view": "all",
         "news.requests": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "certs.view": "all",
+        "demo.view": "all",
+        "renewals.view": "all",
+        "renewals.manage": "all",
+        "leads.view": "all",
+        "leads.manage": "all",
+        "scorecard.view": "all",
+        "scorecard.manage": "all",
+        "finder.view": "all",
+        "tickets.view": "all"
       }
     },
     {
@@ -39,7 +49,11 @@
         "incentives.manage": "all",
         "compliance.view": "all",
         "compliance.manage": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "renewals.view": "all",
+        "funds.view": "all",
+        "funds.decide": "all",
+        "scorecard.view": "all"
       }
     },
     {
@@ -67,7 +81,23 @@
         "news.requests": "all",
         "compliance.view": "all",
         "compliance.manage": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "certs.view": "all",
+        "certs.manage": "all",
+        "demo.view": "all",
+        "demo.decide": "all",
+        "renewals.view": "all",
+        "renewals.manage": "all",
+        "leads.view": "all",
+        "leads.manage": "all",
+        "funds.view": "all",
+        "funds.decide": "all",
+        "scorecard.view": "all",
+        "scorecard.manage": "all",
+        "finder.view": "all",
+        "finder.manage": "all",
+        "tickets.view": "all",
+        "tickets.manage": "all"
       }
     },
     {
@@ -85,7 +115,15 @@
         "levels.view": "all",
         "incentives.view": "all",
         "compliance.view": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "certs.view": "all",
+        "demo.view": "all",
+        "renewals.view": "all",
+        "leads.view": "all",
+        "funds.view": "all",
+        "scorecard.view": "all",
+        "finder.view": "all",
+        "tickets.view": "all"
       }
     },
     {
@@ -119,6 +157,22 @@
         "compliance.manage": "all",
         "reports.view": "all",
         "integrations.manage": "all",
+        "certs.view": "all",
+        "certs.manage": "all",
+        "demo.view": "all",
+        "demo.decide": "all",
+        "renewals.view": "all",
+        "renewals.manage": "all",
+        "leads.view": "all",
+        "leads.manage": "all",
+        "funds.view": "all",
+        "funds.decide": "all",
+        "scorecard.view": "all",
+        "scorecard.manage": "all",
+        "finder.view": "all",
+        "finder.manage": "all",
+        "tickets.view": "all",
+        "tickets.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -130,6 +184,22 @@
     }
   ],
   "permissions": [
+    {
+      "key": "certs.manage",
+      "label": "Write exams and change their pass marks",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "certs.view",
+      "label": "See exams and every attempt",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
     {
       "key": "compliance.manage",
       "label": "Add and replace compliance documents",
@@ -171,6 +241,22 @@
       ]
     },
     {
+      "key": "demo.decide",
+      "label": "Approve, decline, extend and revoke demo licences",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "demo.view",
+      "label": "See demo licence requests of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
       "key": "enablement.manage",
       "label": "Change courses and record certificates",
       "group": "Partners",
@@ -187,6 +273,38 @@
       ]
     },
     {
+      "key": "finder.manage",
+      "label": "Hide or show a partner finder listing",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "finder.view",
+      "label": "See every partner finder listing",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "funds.decide",
+      "label": "Approve and decline marketing fund requests and claims",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "funds.view",
+      "label": "See marketing fund requests and claims of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
       "key": "incentives.manage",
       "label": "Add incentive records, decide claims, make statements",
       "group": "Partners",
@@ -197,6 +315,22 @@
     {
       "key": "incentives.view",
       "label": "See incentives, claims and statements of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "leads.manage",
+      "label": "Add leads and offer them to partners",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "leads.view",
+      "label": "See every lead",
       "group": "Partners",
       "scopes": [
         "all"
@@ -283,8 +417,40 @@
       ]
     },
     {
+      "key": "renewals.manage",
+      "label": "Look for due renewals now",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "renewals.view",
+      "label": "See the renewals of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
       "key": "reports.view",
       "label": "See the partner reports",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "scorecard.manage",
+      "label": "Set targets and agree joint plans",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "scorecard.view",
+      "label": "See every partner’s scorecard and joint plan",
       "group": "Partners",
       "scopes": [
         "all"
@@ -309,6 +475,22 @@
     {
       "key": "team.view",
       "label": "See the people of every partner company",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "tickets.manage",
+      "label": "Match partner customers to support organisations",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "tickets.view",
+      "label": "See support tickets partners raised for customers",
       "group": "Partners",
       "scopes": [
         "all"

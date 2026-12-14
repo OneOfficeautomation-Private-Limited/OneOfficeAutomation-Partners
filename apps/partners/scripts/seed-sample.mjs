@@ -1,5 +1,6 @@
 // Sample data for local testing (npm run seed:sample): a few partner companies, their people, deals, an application,
-// courses, certificates, news and incentives. Made-up names and *.example.test addresses only, never real people.
+// courses, certificates, news, incentives, and the phase-1 modules (exams, demo licences, renewals, leads, funds,
+// scorecard plans, finder listings, tickets). Made-up names and *.example.test addresses only, never real people.
 // Runs on the database in the settings (SQLite in apps/partners/data by default). Running it twice changes nothing.
 // The sample people sign in with a password (SSO off): SEED_PASSWORD, or a random one printed once.
 import { randomBytes } from 'node:crypto';
@@ -73,6 +74,36 @@ export async function seedSample(S, { password }) {
   }
   if (S.module('news')) await db.insert('news_posts', { title: 'Welcome to the partner portal (sample)', body: 'This is sample news.', levels: '[]', types: '[]', regions: '[]', active: 1, published_at: now(), created_at: now(), updated_at: now() });
   if (S.module('incentives')) await db.insert('incentives_entries', { company_id: acme, kind: 'commission', amount_cents: 250000, currency: 'USD', period: new Date().toISOString().slice(0, 7), note: 'Sample commission', created_at: now() });
+  // phase 1 modules (design: partners portal)
+  const tara = (await db.get("SELECT id FROM users WHERE email = 'tara@acme.example.test'"))?.id;
+  if (S.module('certs')) {
+    const questions = JSON.stringify([{ q: 'Where are keys kept?', options: ['In the repository', 'In the settings file'], right: 1 }, { q: 'What runs a flow?', options: ['The runner', 'The browser'], right: 0 }]);
+    const exam = await db.insert('certs_exams', { title: 'Platform basics exam (sample)', description: 'Ten minutes.', questions, levels: '[]', active: 1, created_at: now(), updated_at: now() });
+    await db.insert('certs_attempts', { exam_id: exam, company_id: acme, user_id: tara, email: 'tara@acme.example.test', score: 100, passed: 1, answers: '[1,0]', at: now() });
+  }
+  if (S.module('demo')) {
+    await db.insert('demo_requests', { company_id: acme, product: 'platform', purpose: 'Demo for a bank (sample)', status: 'approved', licence_key: 'SAMPLE-NOT-A-REAL-KEY', issued_by: 'hand', starts_on: day(-20), ends_on: day(70), extensions: 0, requested_by: acmeAdmin, created_at: now(), updated_at: now() });
+    await db.insert('demo_requests', { company_id: nordic, product: 'studio', purpose: 'Trial for a factory (sample)', customer: 'Umbrella (sample)', status: 'submitted', extensions: 0, created_at: now(), updated_at: now() });
+  }
+  if (S.module('renewals') && S.module('deals')?.open) {
+    const dealId = await S.module('deals').open(S, { companyId: acme, customer: 'Hooli (sample)', country: 'US', protectedUntil: day(45), source: 'renewals', notes: 'Renewal (sample).' });
+    await db.insert('renewals_renewals', { company_id: acme, customer_ref: 'sample-hooli', customer_name: 'Hooli (sample)', country: 'US', expires_on: day(45), licences: 3, deal_id: dealId, status: 'open', created_at: now(), updated_at: now() });
+  }
+  if (S.module('leads')) {
+    await db.insert('leads_leads', { source: 'com', ext_ref: 'sample-1', company_name: 'Soylent Bank (sample)', contact_name: 'Sol (sample)', contact_email: 'sol@soylent.example.test', country: 'IN', region: 'apac', product: 'platform', message: 'We want to automate account opening.', status: 'offered', offered_to: acme, offered_at: now(), accept_by: day(2), returned_by: '[]', created_at: now(), updated_at: now() });
+    await db.insert('leads_leads', { source: 'manual', company_name: 'Far Away Co (sample)', contact_email: 'info@faraway.example.test', country: 'BR', status: 'new', returned_by: '[]', created_at: now(), updated_at: now() });
+  }
+  if (S.module('funds')) {
+    const y = new Date().getUTCFullYear();
+    await db.insert('funds_requests', { company_id: acme, year: y, title: 'Banking webinar (sample)', kind: 'webinar', activity_on: day(10), amount_cents: 80000, description: 'Two sessions.', status: 'approved', claim_by: day(70), created_at: now(), updated_at: now() });
+    await db.insert('funds_requests', { company_id: acme, year: y, title: 'Trade fair stand (sample)', kind: 'event', activity_on: day(40), amount_cents: 50000, description: 'A stand at a fair.', status: 'submitted', created_at: now(), updated_at: now() });
+  }
+  if (S.module('scorecard')) await db.insert('scorecard_plans', { company_id: acme, year: new Date().getUTCFullYear(), goals: 'Grow in banking (sample).', actions: 'Two webinars; three people certified.', target_deals: 4, target_certified: 3, status: 'draft', created_at: now(), updated_at: now() });
+  if (S.module('finder')) await db.insert('finder_profiles', { company_id: acme, opted_in: 1, headline: 'Banking automation in India and the UAE (sample)', industries: '["banking","insurance"]', products: '["platform","implementation","training"]', hidden: 0, updated_at: now() });
+  if (S.module('tickets')) {
+    const hooli = (await db.get("SELECT id FROM customers_links WHERE company_id = ? AND name = 'Hooli (sample)'", [acme]))?.id ?? null;
+    await db.insert('tickets_tickets', { company_id: acme, customer_id: hooli, customer_name: 'Hooli (sample)', subject: 'Runner stops after an hour (sample)', number: 'T-SAMPLE-1', status_label: 'Waiting on you', status_cat: 'waiting', raised_by: acmeAdmin, synced_at: now(), created_at: now(), updated_at: now() });
+  }
   await S.audit(null, 'sample.seed', null, null, { companies: 3, people: people.length });
   return { made: true, people };
 }

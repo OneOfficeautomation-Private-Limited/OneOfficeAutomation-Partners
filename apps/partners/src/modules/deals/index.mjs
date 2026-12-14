@@ -57,6 +57,24 @@ async function list(S, companyId = null) {
   return S.db.all(`SELECT * FROM deals_deals${companyId ? ' WHERE company_id = ?' : ''} ORDER BY created_at DESC LIMIT 10000`, companyId ? [companyId] : []);
 }
 
+/**
+ * Interface (contract.md): opens an approved deal another module brings (a renewal). data: { companyId, customer, country?,
+ * value?, currency?, protectedUntil, notes?, source }. No clash check: the customer is already the partner's. Returns the id.
+ */
+async function open(S, data, by = null) {
+  const row = {
+    company_id: data.companyId, created_by: by?.user?.id ?? null, created_by_name: data.source ? String(data.source).slice(0, 200) : null, customer_name: String(data.customer).slice(0, 200),
+    customer_key: normName(data.customer), customer_domain: null, customer_country: /^[A-Z]{2}$/.test(data.country ?? '') ? data.country : null, value_amount: data.value == null ? null : Math.round(Number(data.value)),
+    currency: data.currency ?? null, notes: data.notes ? String(data.notes).slice(0, 5000) : null, stage: null, status: 'approved', clash: 0, protected_until: data.protectedUntil ?? null,
+    decided_at: now(), created_at: now(), updated_at: now(),
+  };
+  const id = await S.db.insert('deals_deals', row);
+  await history(S, { id }, {}, { status: 'approved' }, by, data.source ? `Opened by ${data.source}` : 'Opened');
+  await S.audit(by, 'deal.create', 'deal', id, changes({}, row));
+  await S.events.emit('deal.approved', { deal: payload({ ...row, id }), by });
+  return id;
+}
+
 async function history(S, deal, from, to, by, note = '') {
   await S.db.insert('deals_stage_history', {
     deal_id: deal.id, from_status: from.status ?? null, to_status: to.status ?? from.status ?? null, from_stage: from.stage ?? null, to_stage: to.stage ?? from.stage ?? null,
@@ -109,7 +127,7 @@ export const dealsModule = {
     { key: 'deals.expiring', label: 'Deal protection ends soon', subject: 'Protection of your deal with {{customer}} ends on {{until}}', body: 'Hello,\n\nThe protection of your deal with {{customer}} ends on {{until}}. Update its stage or mark it won: {{site}}/deals/{{id}}\n' },
   ],
   // the interface (contract.md)
-  stats, list, domainOf,
+  stats, list, domainOf, open,
 
   menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/deals', label: 'Deals', icon: 'handshake', group: 'Sell', perm: 'deals.view', order: 22 }]), ...partnerMenu(ctx, [{ href: '/deals', label: 'Deals', icon: 'handshake', group: 'Sell', what: 'deals', order: 22 }])],
   tiles: (ctx) => [

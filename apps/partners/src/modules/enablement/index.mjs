@@ -21,6 +21,22 @@ async function counts(S, companyId = null, { day = today() } = {}) {
   return { certified_people: new Set(valid.map((c) => c.member_email)).size, certificates: valid.length };
 }
 
+/**
+ * Interface (contract.md): records a certificate earned elsewhere (an exam of the certs module). data: { companyId, email,
+ * name?, title, certNo?, issuedOn, expiresOn? }. Returns its id; sends certificate.recorded.
+ */
+async function record(S, data, by = null) {
+  const row = {
+    company_id: data.companyId, member_email: String(data.email).toLowerCase().slice(0, 254), person_name: data.name ? String(data.name).slice(0, 200) : null, course_id: null,
+    cert_no: data.certNo ? String(data.certNo).slice(0, 60) : null, issued_on: data.issuedOn, expires_on: data.expiresOn ?? null, status: 'valid', note: String(data.title ?? '').slice(0, 300) || null,
+    created_by: by?.user?.id ?? null, created_at: now(),
+  };
+  const id = await S.db.insert('enablement_certificates', row);
+  await S.audit(by, 'certificate.create', 'certificate', id, changes({}, row));
+  await S.events.emit('certificate.recorded', { certificate_id: id, company_id: row.company_id });
+  return id;
+}
+
 export const enablementModule = {
   id: 'enablement',
   name: 'Courses and certificates',
@@ -40,7 +56,7 @@ export const enablementModule = {
     { key: 'enablement.manage', label: 'Change courses and record certificates', group: 'Partners' },
   ]),
   roles: staffRoles({ 'enablement.view': ['partner_manager', 'channel_sales', 'readonly'], 'enablement.manage': ['partner_manager'] }),
-  counts,
+  counts, record,
   menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/learning', label: 'Learning', icon: 'book', group: 'Grow', perm: 'enablement.view', order: 30 }]), ...partnerMenu(ctx, [{ href: '/learning', label: 'Learning', icon: 'book', group: 'Grow', what: 'enablement', order: 30 }])],
   tiles: (ctx) => [
     has(ctx.user, 'enablement.view') && { href: '/staff/learning', icon: 'book', title: 'Courses and certificates', desc: 'Courses for partners and who is certified.' },
@@ -55,11 +71,11 @@ export const enablementModule = {
   routes(r, S) {
     const db = S.db;
     const courses = async (all = false) => (await db.all(`SELECT * FROM enablement_courses${all ? '' : ' WHERE active = 1'} ORDER BY sort, title`)).map((c) => ({ ...c, levels: parseJson(c.levels, []) }));
-    const certCols = (names, titles) => [['Company', (c) => names.get(c.company_id)], ['Person', (c) => c.person_name], ['E-mail', (c) => c.member_email], ['Course', (c) => titles.get(c.course_id)], ['Certificate', (c) => c.cert_no],
+    const certCols = (names, titles) => [['Company', (c) => names.get(c.company_id)], ['Person', (c) => c.person_name], ['E-mail', (c) => c.member_email], ['Course', (c) => titles.get(c.course_id) ?? c.note], ['Certificate', (c) => c.cert_no],
       ['Issued', (c) => c.issued_on], ['Expires', (c) => c.expires_on], ['State', (c) => certState(c)]];
     const certTable = (ctx, rows, names, titles, staff) => grid(rows, [
       ...(staff ? [{ label: 'Company', cell: (c) => names.get(c.company_id) ?? '' }] : []),
-      { label: 'Person', cell: (c) => html`${c.person_name ?? ''} <span class="muted small">${c.member_email}</span>` }, { label: 'Course', cell: (c) => titles.get(c.course_id) ?? '' },
+      { label: 'Person', cell: (c) => html`${c.person_name ?? ''} <span class="muted small">${c.member_email}</span>` }, { label: 'Course', cell: (c) => titles.get(c.course_id) ?? c.note ?? '' },
       { label: 'Issued', cell: (c) => c.issued_on }, { label: 'Expires', cell: (c) => c.expires_on ?? '' }, { label: 'State', cell: (c) => statusBadge(certState(c)) },
       ...(staff && has(ctx.user, 'enablement.manage') ? [{ label: '', cell: (c) => (c.status !== 'revoked' ? form(ctx, `/staff/learning/certificates/${c.id}/revoke`, button('Revoke', { kind: 'secondary small' }), { cls: 'inline' }) : '') }] : []),
     ], { empty: 'No certificates yet.' });
