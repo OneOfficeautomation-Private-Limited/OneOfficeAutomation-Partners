@@ -29,7 +29,8 @@
         "leads.view": "all",
         "leads.manage": "all",
         "scorecard.view": "all",
-        "scorecard.manage": "all"
+        "scorecard.manage": "all",
+        "finder.view": "all"
       }
     },
     {
@@ -91,7 +92,9 @@
         "funds.view": "all",
         "funds.decide": "all",
         "scorecard.view": "all",
-        "scorecard.manage": "all"
+        "scorecard.manage": "all",
+        "finder.view": "all",
+        "finder.manage": "all"
       }
     },
     {
@@ -115,7 +118,8 @@
         "renewals.view": "all",
         "leads.view": "all",
         "funds.view": "all",
-        "scorecard.view": "all"
+        "scorecard.view": "all",
+        "finder.view": "all"
       }
     },
     {
@@ -161,6 +165,8 @@
         "funds.decide": "all",
         "scorecard.view": "all",
         "scorecard.manage": "all",
+        "finder.view": "all",
+        "finder.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -255,6 +261,22 @@
     {
       "key": "enablement.view",
       "label": "See the certificates of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "finder.manage",
+      "label": "Hide or show a partner finder listing",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "finder.view",
+      "label": "See every partner finder listing",
       "group": "Partners",
       "scopes": [
         "all"
