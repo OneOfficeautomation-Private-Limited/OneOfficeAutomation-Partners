@@ -21,7 +21,8 @@
         "enablement.view": "all",
         "levels.view": "all",
         "news.requests": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "certs.view": "all"
       }
     },
     {
@@ -67,7 +68,9 @@
         "news.requests": "all",
         "compliance.view": "all",
         "compliance.manage": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "certs.view": "all",
+        "certs.manage": "all"
       }
     },
     {
@@ -85,7 +88,8 @@
         "levels.view": "all",
         "incentives.view": "all",
         "compliance.view": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "certs.view": "all"
       }
     },
     {
@@ -119,6 +123,8 @@
         "compliance.manage": "all",
         "reports.view": "all",
         "integrations.manage": "all",
+        "certs.view": "all",
+        "certs.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -130,6 +136,22 @@
     }
   ],
   "permissions": [
+    {
+      "key": "certs.manage",
+      "label": "Write exams and change their pass marks",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "certs.view",
+      "label": "See exams and every attempt",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
     {
       "key": "compliance.manage",
       "label": "Add and replace compliance documents",
