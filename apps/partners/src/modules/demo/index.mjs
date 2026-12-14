@@ -111,8 +111,8 @@ export const demoModule = {
         title: 'Demo licences', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Demo licences'], title: 'Demo licences', lead: `Not for resale. ${days} days each. ${connected ? 'Keys come from the licences portal.' : 'The licences portal is not connected: paste each key when you approve.'}` }),
         body: html`${statTiles([['to decide', count('submitted')], ['running', count('approved')], ['extensions asked', rows.filter((d) => d.status === 'approved' && d.extend_asked_at).length]])}
-<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Company', cell: (d) => names.get(d.company_id) ?? '' }, { label: 'Product', cell: (d) => html`${labels.get(d.id)}<br><span class="muted small">${d.purpose}</span>` }, { label: 'Status', cell: (d) => html`${statusBadge(d.status)}${d.extend_asked_at && d.status === 'approved' ? html` ${statusBadge('extension asked')}` : ''}` },
-  { label: 'Ends', cell: (d) => d.ends_on ?? '' }, { label: '', cell: actions }], { empty: 'No demo licences asked for yet.' })}</section>`,
+<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Request', cell: (d) => html`<strong>${names.get(d.company_id) ?? ''}</strong>: ${labels.get(d.id)}<br><span class="muted small">${d.purpose}${d.customer ? ` · for ${d.customer}` : ''}</span><div>${actions(d)}</div>` },
+  { label: 'Status', cell: (d) => html`${statusBadge(d.status)}${d.extend_asked_at && d.status === 'approved' ? html` ${statusBadge('extension asked')}` : ''}${d.ends_on ? html`<br><span class="muted small">ends ${d.ends_on}</span>` : ''}` }], { empty: 'No demo licences asked for yet.' })}</section>`,
       });
     });
     r.post('/staff/demo/:id', need('demo.decide'), async (req, res) => {
@@ -158,12 +158,14 @@ export const demoModule = {
       const limit = await limitFor(S, p.company.level);
       const open = await openCount(S, p.company_id);
       const maxExt = Number(await S.settings.get('demo.extensions')) || 0;
-      const showKey = req.query.key ? int(req.query.key) : null;
+      const shown = req.query.key ? rows.find((d) => d.id === int(req.query.key) && d.status === 'approved') ?? null : null;
       render(ctx, {
         title: 'Demo licences', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Demo licences'], title: 'Demo licences', lead: `For demos and trials only, not for resale. Your level allows ${limit} at once; ${open} open now.` }),
-        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Product', cell: (d) => html`${labels.get(d.id)}<br><span class="muted small">${d.purpose}</span>` }, { label: 'Status', cell: (d) => statusBadge(d.status) }, { label: 'Ends', cell: (d) => d.ends_on ?? '' },
-  { label: '', cell: (d) => (d.status === 'approved' ? html`${showKey === d.id ? html`<textarea readonly rows="3" aria-label="Licence key">${d.licence_key ?? ''}</textarea>` : html`<a class="btn secondary small" href="/demo?key=${d.id}">Show key</a>`} ${!d.extend_asked_at && Number(d.extensions) < maxExt ? form(ctx, `/demo/${d.id}/extend`, button('Ask to extend', { kind: 'secondary small' }), { cls: 'inline' }) : d.extend_asked_at ? html`<span class="muted small">Extension asked</span>` : ''}` : d.reason ?? '') }], { empty: 'No demo licences yet.' })}
+        body: html`${shown ? html`<section class="card"><h2>Licence key: ${labels.get(shown.id)}</h2><textarea readonly rows="4" aria-label="Licence key">${shown.licence_key ?? ''}</textarea><p class="muted small">Not for resale. Runs until ${shown.ends_on}.</p></section>` : ''}
+<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Licence', cell: (d) => html`<strong>${labels.get(d.id)}</strong><br><span class="muted small">${d.purpose}</span>
+<div>${d.status === 'approved' ? html`<a class="btn secondary small" href="/demo?key=${d.id}">Show key</a> ${!d.extend_asked_at && Number(d.extensions) < maxExt ? form(ctx, `/demo/${d.id}/extend`, button('Ask to extend', { kind: 'secondary small' }), { cls: 'inline' }) : d.extend_asked_at ? html`<span class="muted small">Extension asked</span>` : ''}` : d.reason ? html`<span class="small">${d.reason}</span>` : ''}</div>` },
+  { label: 'Status', cell: (d) => html`${statusBadge(d.status)}${d.ends_on ? html`<br><span class="muted small">ends ${d.ends_on}</span>` : ''}` }], { empty: 'No demo licences yet.' })}
 ${open < limit && p.company.status === 'active' ? html`<details><summary>Ask for a demo licence</summary>${form(ctx, '/demo', html`${field('Product', await listChoice(S, 'demo_products', 'product', ''))}${field('What it is for', textarea('purpose', '', { rows: 3, required: true, max: 2000 }))}${field('Customer (if it is for a trial)', input('customer', '', { max: 200 }))}<p>${button('Ask')}</p>`)}</details>` : html`<p class="muted">${p.company.status === 'active' ? 'You have as many open as your level allows.' : 'Your company must be active to ask.'}</p>`}</section>`,
       });
     });

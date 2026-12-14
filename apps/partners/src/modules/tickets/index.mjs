@@ -75,10 +75,9 @@ export const ticketsModule = {
       render(ctx, {
         title: 'Customer tickets', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Customer tickets'], title: 'Customer tickets', lead: connected() ? 'Tickets partners raised for their customers on the support portal.' : 'The support portal is not connected (SUPPORT_API_KEY): partners cannot raise tickets here yet.' }),
-        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Ticket', cell: (t) => (t.number ? html`<a href="${S.config.links.support}/tickets/${t.number}" rel="noopener">${t.number}</a>` : '') }, { label: 'Partner', cell: (t) => names.get(t.company_id) ?? '' },
-  { label: 'Customer', cell: (t) => t.customer_name }, { label: 'Subject', cell: (t) => t.subject }, { label: 'State', cell: state }], { empty: 'No tickets yet.' })}</section>
+        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Ticket', cell: (t) => html`${t.number ? html`<a href="${S.config.links.support}/tickets/${t.number}" rel="noopener">${t.number}</a>: ` : ''}${t.subject}<br><span class="muted small">${names.get(t.company_id) ?? ''} for ${t.customer_name}</span>` }, { label: 'State', cell: state }], { empty: 'No tickets yet.' })}</section>
 <section class="card"><h2>Customers matched to support organisations</h2><p class="muted">A ticket for a matched customer is raised for its organisation on the support portal; otherwise for the partner desk, with the customer named.</p>
-${grid(maps, [{ label: 'Customer', cell: (m) => custs.get(m.customer_id)?.name ?? `#${m.customer_id}` }, { label: 'Partner', cell: (m) => names.get(custs.get(m.customer_id)?.company_id) ?? '' }, { label: 'Support organisation', cell: (m) => m.support_org_id, num: true }], { empty: 'None matched yet.' })}
+${grid(maps, [{ label: 'Customer', cell: (m) => html`${custs.get(m.customer_id)?.name ?? `#${m.customer_id}`}<br><span class="muted small">${names.get(custs.get(m.customer_id)?.company_id) ?? ''}</span>` }, { label: 'Support organisation', cell: (m) => m.support_org_id, num: true }], { empty: 'None matched yet.' })}
 ${manage ? html`<details><summary>Match a customer</summary>${form(ctx, '/staff/tickets/orgs', html`<div class="row">${field('Customer', select('customer_id', [...custs.values()].map((c) => ({ value: c.id, label: `${c.name} (${names.get(c.company_id) ?? ''})` })), ''))} ${field('Support organisation number', input('support_org_id', '', { type: 'number', required: true, max: 10 }))}</div><p>${button('Save')}</p>`)}</details>` : ''}</section>`,
       });
     });
@@ -106,7 +105,7 @@ ${manage ? html`<details><summary>Match a customer</summary>${form(ctx, '/staff/
       render(ctx, {
         title: 'Support tickets', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Support tickets'], title: 'Support tickets', lead: 'Raise a ticket with the support team for one of your customers, and follow it here.' }),
-        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Ticket', cell: (t) => html`<a href="/tickets/${t.id}">${t.number ?? 'not sent'}</a>` }, { label: 'Customer', cell: (t) => t.customer_name }, { label: 'Subject', cell: (t) => t.subject }, { label: 'State', cell: state }], { empty: 'No tickets yet.' })}
+        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Ticket', cell: (t) => html`<a href="/tickets/${t.id}">${t.number ?? 'not sent'}</a>: ${t.subject}<br><span class="muted small">${t.customer_name}</span>` }, { label: 'State', cell: state }], { empty: 'No tickets yet.' })}
 ${!connected() ? html`<p class="muted">Raising tickets here is not switched on yet. Use the support portal meanwhile.</p>` : !custs.length ? html`<p class="muted">Add a customer first (Customers).</p>` : p.company.status !== 'active' ? '' : html`<details><summary>Raise a ticket</summary>${form(ctx, '/tickets', html`${field('Customer', select('customer_id', custs.map((c) => ({ value: c.id, label: c.name })), ''))}${field('Subject', input('subject', '', { required: true }))}${field('What happens, and what you tried', textarea('body', '', { rows: 6, required: true, max: 20000 }))}<p>${button('Raise the ticket')}</p>`)}</details>`}</section>`,
       });
     });

@@ -82,9 +82,9 @@ export const finderModule = {
         title: 'Find a partner', wide: true,
         hero: heroSlim({ title: 'Find a partner', lead: 'Certified partners who sell, set up and support ONEOFFICEAUTOMATION near you.' }),
         body: html`${filters('/find', html`${select('region', await opts('partner_regions', 'Any region'), q.region)} ${select('country', [{ value: '', label: 'Any country' }, ...cc], q.country)} ${select('industry', await opts('finder_industries', 'Any industry'), q.industry)} ${select('skill', await opts('finder_skills', 'Any skill'), q.skill)} ${select('level', await opts('partner_levels', 'Any level'), q.level)}`)}
-<section class="card"><p class="muted">${rows.length} ${rows.length === 1 ? 'partner' : 'partners'}</p>${grid(rows, [{ label: 'Partner', cell: ({ company: c, profile: p }) => html`${logo(c) ? html`<img src="${logo(c)}" alt="" width="40" height="40" loading="lazy"> ` : ''}<a href="/find/${c.code}"><strong>${c.name}</strong></a>${p.headline ? html`<br><span class="muted small">${p.headline}</span>` : ''}` },
-  { label: 'Level', cell: ({ company: c }) => lv.get(c.level) ?? c.level }, { label: 'Where', cell: ({ company: c }) => c.countries.map(countryName).join(', ') }, { label: 'Skills', cell: ({ profile: p }) => p.products.map((x) => sk.get(x) ?? x).join(', ') },
-  { label: 'Industries', cell: ({ profile: p }) => p.industries.map((x) => ind.get(x) ?? x).join(', ') }], { empty: 'No partner matches. Try fewer filters.' })}</section>`,
+<section class="card"><p class="muted">${rows.length} ${rows.length === 1 ? 'partner' : 'partners'}</p>${grid(rows, [{ label: 'Partner', cell: ({ company: c, profile: p }) => html`${logo(c) ? html`<img src="${logo(c)}" alt="" width="40" height="40" loading="lazy"> ` : ''}<a href="/find/${c.code}"><strong>${c.name}</strong></a>${p.headline ? html`<br>${p.headline}` : ''}
+<br><span class="muted small">${c.countries.map(countryName).join(', ')}${p.products.length ? ` · ${p.products.map((x) => sk.get(x) ?? x).join(', ')}` : ''}${p.industries.length ? ` · ${p.industries.map((x) => ind.get(x) ?? x).join(', ')}` : ''}</span>` },
+  { label: 'Level', cell: ({ company: c }) => lv.get(c.level) ?? c.level }], { empty: 'No partner matches. Try fewer filters.' })}</section>`,
       });
     });
     r.get('/find/:code', async (req, res) => {
@@ -157,8 +157,9 @@ ${field('Contact page (https://…)', input('contact_url', p.contact_url ?? '', 
       render(ctx, {
         title: 'Partner finder', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Partner finder'], title: 'Partner finder', lead: html`${shown.size} partners listed at <a href="/find">/find</a>. A partner is listed when it opts in, is active and in the directory, at a listed level, and not hidden.` }),
-        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Company', cell: (p) => names.get(Number(p.company_id))?.name ?? '' }, { label: 'State', cell: (p) => statusBadge(state(p)) }, { label: 'Headline', cell: (p) => p.headline ?? '' },
-  ...(manage ? [{ label: '', cell: (p) => form(ctx, `/staff/finder/${p.company_id}`, p.hidden ? html`<input type="hidden" name="hidden" value="0">${button('Show', { kind: 'secondary small' })}` : html`<input type="hidden" name="hidden" value="1">${input('reason', '', { max: 300, placeholder: 'Reason' })} ${button('Hide', { kind: 'secondary small' })}`, { cls: 'inline' }) }] : [])], { empty: 'No partner has a listing yet.' })}</section>`,
+        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Listing', cell: (p) => html`<strong>${names.get(Number(p.company_id))?.name ?? ''}</strong>${p.headline ? html`<br><span class="muted small">${p.headline}</span>` : ''}${p.hidden_reason ? html`<br><span class="small">Hidden: ${p.hidden_reason}</span>` : ''}
+${manage ? html`<div>${form(ctx, `/staff/finder/${p.company_id}`, p.hidden ? html`<input type="hidden" name="hidden" value="0">${button('Show', { kind: 'secondary small' })}` : html`<input type="hidden" name="hidden" value="1">${input('reason', '', { max: 300, placeholder: 'Reason' })} ${button('Hide', { kind: 'secondary small' })}`, { cls: 'inline' })}</div>` : ''}` },
+  { label: 'State', cell: (p) => statusBadge(state(p)) }], { empty: 'No partner has a listing yet.' })}</section>`,
       });
     });
     r.post('/staff/finder/:id', need('finder.manage'), async (req, res) => {

@@ -85,8 +85,8 @@ export const renewalsModule = {
     const db = S.db;
     const cols = (names) => [['Company', (x) => names.get(x.company_id)], ['Customer', (x) => x.customer_name], ['Country', (x) => x.country], ['Licences end', (x) => x.expires_on], ['Active licences', (x) => x.licences], ['Deal', (x) => x.deal_id], ['Status', (x) => x.status], ['Opened', (x) => x.created_at]];
     const days = async () => Number(await S.settings.get('renewals.open_days')) || 90;
-    const listTable = (rows, names, dealBase) => grid(rows, [...(names ? [{ label: 'Company', cell: (x) => names.get(x.company_id) ?? '' }] : []), { label: 'Customer', cell: (x) => x.customer_name }, { label: 'Licences end', cell: (x) => x.expires_on },
-      { label: 'Status', cell: (x) => statusBadge(x.status) }, { label: '', cell: (x) => (x.deal_id ? html`<a href="${dealBase}/${x.deal_id}">Deal ${x.deal_id}</a>` : '') }], { empty: 'No renewals yet.' });
+    const listTable = (rows, names, dealBase) => grid(rows, [{ label: 'Customer', cell: (x) => html`<strong>${x.customer_name}</strong>${names ? html`<br><span class="muted small">${names.get(x.company_id) ?? ''}</span>` : ''}${x.deal_id ? html`<br><a class="small" href="${dealBase}/${x.deal_id}">Deal ${x.deal_id}</a>` : ''}` },
+      { label: 'Licences end', cell: (x) => x.expires_on }, { label: 'Status', cell: (x) => statusBadge(x.status) }], { empty: 'No renewals yet.' });
 
     r.get(['/staff/renewals', '/staff/renewals.csv'], need('renewals.view'), async (req, res) => {
       const ctx = req.ctx;

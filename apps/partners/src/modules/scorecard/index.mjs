@@ -35,7 +35,7 @@ async function card(S, company, year = thisYear()) {
     { key: 'certified_people', label: 'Certified people', value: certs?.certified_people ?? null, target: target('target_certified', 'min_certified') },
     { key: 'open_value', label: 'Open pipeline value', value: deals?.open_value ?? null, target: null },
     { key: 'exams_passed', label: 'Exams passed', value: passes, target: null },
-    { key: 'funds_used', label: 'Marketing funds used', value: funds ? `${(funds.used / 100).toFixed(2)} of ${(funds.budget / 100).toFixed(2)} ${funds.currency}` : null, target: null },
+    { key: 'funds_used', label: 'Marketing funds used', value: funds ? `${(funds.used / 100).toLocaleString('en')} of ${(funds.budget / 100).toLocaleString('en')} ${funds.currency}` : null, target: null },
   ];
   return { year, level: company.level, aim: aim?.level ?? null, aimLabel: aim?.label ?? null, rows, plan: plan ?? null };
 }
@@ -66,8 +66,8 @@ export const scorecardModule = {
   routes(r, S) {
     const db = S.db;
     const show = (v) => (v == null ? '-' : typeof v === 'number' ? v.toLocaleString('en') : v);
-    const cardTable = (c) => grid(c.rows, [{ label: 'Measure', cell: (x) => x.label }, { label: 'This year', cell: (x) => show(x.value), num: true }, { label: 'Target', cell: (x) => show(x.target), num: true },
-      { label: 'Progress', cell: (x) => { const p = typeof x.value === 'number' && x.target ? pct(x.value, x.target) : null; return p == null ? '' : html`<progress max="100" value="${p}" aria-label="${x.label}: ${p}%"></progress> ${p}%`; } }]);
+    const bar = (x) => { const p = typeof x.value === 'number' && x.target ? pct(x.value, x.target) : null; return p == null ? '' : html`<br><progress max="100" value="${p}" aria-label="${x.label}: ${p}%"></progress> <span class="small muted">${p}%</span>`; };
+    const cardTable = (c) => grid(c.rows, [{ label: 'Measure', cell: (x) => html`<strong>${x.label}</strong>${x.target != null ? html`<br><span class="small muted">Target ${show(x.target)}</span>` : ''}${bar(x)}` }, { label: 'This year', cell: (x) => show(x.value), num: true }]);
     const planBlock = (ctx, c, action, canWrite, canAgree) => {
       const p = c.plan;
       const fields = html`${field('Goals for the year', textarea('goals', p?.goals ?? '', { rows: 3, max: 4000 }))}${field('What each side will do', textarea('actions', p?.actions ?? '', { rows: 4, max: 6000 }))}
@@ -106,12 +106,12 @@ ${canAgree && p?.status === 'draft' ? form(ctx, `${action}/agree`, button('Agree
       if (wantsCsv(req)) {
         return sendCsv(res, `scorecards-${year}`, list, [['Company', (x) => x.c.name], ['Level', (x) => x.c.level], ['Deals won', (x) => val(x, 'deals_won').value], ['Deals target', (x) => val(x, 'deals_won').target], ['Value won', (x) => val(x, 'won_value').value], ['Value target', (x) => val(x, 'won_value').target], ['Certified people', (x) => val(x, 'certified_people').value], ['Certified target', (x) => val(x, 'certified_people').target], ['Open pipeline', (x) => val(x, 'open_value').value], ['Plan', (x) => x.card.plan?.status ?? 'none']]);
       }
-      const cell = (x, k) => { const v = val(x, k); const p = typeof v.value === 'number' && v.target ? pct(v.value, v.target) : null; return html`${show(v.value)} / ${show(v.target)}${p != null ? html` <span class="muted small">${p}%</span>` : ''}`; };
+      const cell = (x, k) => { const v = val(x, k); const p = typeof v.value === 'number' && v.target ? pct(v.value, v.target) : null; return html`<span class="muted small">${v.label}</span> ${show(v.value)} / ${show(v.target)}${p != null ? html` <span class="muted small">${p}%</span>` : ''}`; };
       render(ctx, {
         title: 'Scorecards', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Scorecards'], title: `Scorecards ${year}`, lead: 'Each partner this year against its targets: the joint plan’s, or else the next level’s rules.' }),
-        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(list, [{ label: 'Partner', cell: (x) => html`<a href="/staff/scorecards/${x.c.id}?year=${year}">${x.c.name}</a>` }, { label: 'Deals won', cell: (x) => cell(x, 'deals_won') }, { label: 'Value won', cell: (x) => cell(x, 'won_value') },
-  { label: 'Certified', cell: (x) => cell(x, 'certified_people') }, { label: 'Plan', cell: (x) => statusBadge(x.card.plan?.status ?? 'none') }], { empty: 'No active partners.' })}</section>`,
+        body: html`<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(list, [{ label: 'Partner', cell: (x) => html`<a href="/staff/scorecards/${x.c.id}?year=${year}">${x.c.name}</a><br><span class="small muted">Plan</span> ${statusBadge(x.card.plan?.status ?? 'none')}` },
+  { label: 'This year / target', cell: (x) => html`${cell(x, 'deals_won')}<br>${cell(x, 'won_value')}<br>${cell(x, 'certified_people')}` }], { empty: 'No active partners.' })}</section>`,
       });
     });
     const staffCompany = async (req) => { const c = await S.module('orgs').company(S, req.params.id); return c && ['active', 'onboarding'].includes(c.status) ? c : null; };

@@ -157,6 +157,9 @@ p.sys.note { color: var(--muted); }
   dl.kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   dl.kv dd { margin-bottom: 8px; }
   .auth-card { padding: 20px 16px; }
+  /* forms and bars inside table cells shrink to the cell rather than widen the table */
+  td select, td input:not([type=checkbox]):not([type=radio]) { width: 100%; min-width: 0; max-width: 11rem; }
+  td progress { width: 4.5rem; }
 }
 
 /* pages inside the shared frame (packages/portal-frame, PORTAL_FRAME on): the content sits left beside the rail, the

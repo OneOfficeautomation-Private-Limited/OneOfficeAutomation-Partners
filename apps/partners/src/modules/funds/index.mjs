@@ -106,9 +106,8 @@ export const fundsModule = {
         title: 'Marketing funds', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Marketing funds'], title: 'Marketing funds', lead: `Requests and claims against each partner's yearly budget (${c}). Records only: payments are made outside this portal.` }),
         body: html`${statTiles([['requests to decide', count('submitted')], ['claims to check', count('proof_sent')], ['claims approved', count('claim_approved')]])}
-<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Company', cell: (x) => names.get(x.company_id) ?? '' }, { label: 'Activity', cell: (x) => html`<strong>${x.title}</strong><br><span class="muted small">${x.activity_on}</span>` },
-  { label: 'Amount', cell: (x) => html`${money(x.amount_cents, c)}${x.claim_cents != null ? html`<br><span class="muted small">claimed ${money(x.claim_cents, c)}</span>` : ''}`, num: true }, { label: 'Status', cell: (x) => statusBadge(x.status) },
-  { label: 'Proof', cell: (x) => (x.proof_file_id ? html`<a href="/staff/funds/${x.id}/proof">File</a>` : '') }, { label: '', cell: act }], { empty: 'No requests yet.' })}</section>`,
+<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Activity', cell: (x) => html`<strong>${names.get(x.company_id) ?? ''}</strong>: ${x.title}<br><span class="muted small">${x.activity_on} · ${money(x.amount_cents, c)}${x.claim_cents != null ? ` · claimed ${money(x.claim_cents, c)}` : ''}</span>${x.proof_file_id ? html` <a class="small" href="/staff/funds/${x.id}/proof">Proof</a>` : ''}<div>${act(x)}</div>` },
+  { label: 'Status', cell: (x) => statusBadge(x.status) }], { empty: 'No requests yet.' })}</section>`,
       });
     });
     r.post('/staff/funds/:id', need('funds.decide'), async (req, res) => {
@@ -165,8 +164,8 @@ export const fundsModule = {
         title: 'Marketing funds', wide: true,
         hero: heroSlim({ crumbs: [['/', 'Home'], 'Marketing funds'], title: 'Marketing funds', lead: `${thisYear()} budget ${money(b.budget, c)}: ${money(b.used, c)} used, ${money(b.left, c)} left.` }),
         body: html`${statTiles([['budget', money(b.budget, c)], ['used', money(b.used, c)], ['left', money(b.left, c)]])}
-<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Activity', cell: (x) => html`<strong>${x.title}</strong><br><span class="muted small">${x.activity_on}</span>` }, { label: 'Amount', cell: (x) => money(x.claim_cents ?? x.amount_cents, c), num: true },
-  { label: 'Status', cell: (x) => html`${statusBadge(x.status)}${x.status === 'approved' ? html`<br><span class="muted small">claim by ${x.claim_by}</span>` : ''}` }, { label: '', cell: act }], { empty: 'No requests yet.' })}
+<section class="card"><p class="actions">${csvLink(ctx)}</p>${grid(rows, [{ label: 'Activity', cell: (x) => html`<strong>${x.title}</strong><br><span class="muted small">${x.activity_on} · ${money(x.claim_cents ?? x.amount_cents, c)}</span><div>${act(x)}</div>` },
+  { label: 'Status', cell: (x) => html`${statusBadge(x.status)}${x.status === 'approved' ? html`<br><span class="muted small">claim by ${x.claim_by}</span>` : ''}` }], { empty: 'No requests yet.' })}
 ${b.left > 0 && p.company.status === 'active' ? html`<details><summary>Ask for marketing funds</summary>${form(ctx, '/funds', html`<div class="row">${field('Activity', input('title', '', { required: true }))} ${field('Kind', await listChoice(S, 'fund_activities', 'kind', 'event'))}</div>
 <div class="row">${field('Date of the activity', input('activity_on', '', { type: 'date', required: true, max: 10 }))} ${field(`Amount (${c})`, input('amount', '', { required: true, max: 20 }))}</div>${field('Plan and expected results', textarea('description', '', { rows: 3, required: true, max: 4000 }))}<p>${button('Ask')}</p>`)}</details>` : html`<p class="muted">${b.budget ? 'No budget left this year.' : 'Your level has no marketing budget.'}</p>`}</section>`,
       });
