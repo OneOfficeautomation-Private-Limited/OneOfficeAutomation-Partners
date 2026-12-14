@@ -27,7 +27,9 @@
         "renewals.view": "all",
         "renewals.manage": "all",
         "leads.view": "all",
-        "leads.manage": "all"
+        "leads.manage": "all",
+        "scorecard.view": "all",
+        "scorecard.manage": "all"
       }
     },
     {
@@ -48,7 +50,8 @@
         "reports.view": "all",
         "renewals.view": "all",
         "funds.view": "all",
-        "funds.decide": "all"
+        "funds.decide": "all",
+        "scorecard.view": "all"
       }
     },
     {
@@ -86,7 +89,9 @@
         "leads.view": "all",
         "leads.manage": "all",
         "funds.view": "all",
-        "funds.decide": "all"
+        "funds.decide": "all",
+        "scorecard.view": "all",
+        "scorecard.manage": "all"
       }
     },
     {
@@ -109,7 +114,8 @@
         "demo.view": "all",
         "renewals.view": "all",
         "leads.view": "all",
-        "funds.view": "all"
+        "funds.view": "all",
+        "scorecard.view": "all"
       }
     },
     {
@@ -153,6 +159,8 @@
         "leads.manage": "all",
         "funds.view": "all",
         "funds.decide": "all",
+        "scorecard.view": "all",
+        "scorecard.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -399,6 +407,22 @@
     {
       "key": "reports.view",
       "label": "See the partner reports",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "scorecard.manage",
+      "label": "Set targets and agree joint plans",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "scorecard.view",
+      "label": "See every partner’s scorecard and joint plan",
       "group": "Partners",
       "scopes": [
         "all"

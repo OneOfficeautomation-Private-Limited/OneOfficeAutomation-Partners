@@ -40,6 +40,15 @@ async function standing(S, companyId, year = thisYear()) {
   return { metrics: m, suggested: suggest(levels, rules, m) };
 }
 
+/** Interface (contract.md): the rules of every level, lowest first: [{ level, label, min_certified, min_deals_won, min_won_value }]. */
+async function rules(S) {
+  const by = new Map((await S.db.all('SELECT * FROM levels_rules')).map((r) => [r.level, r]));
+  return (await S.lists.items('partner_levels')).map((l) => {
+    const r = by.get(l.code);
+    return { level: l.code, label: l.label, min_certified: Number(r?.min_certified ?? 0), min_deals_won: Number(r?.min_deals_won ?? 0), min_won_value: Number(r?.min_won_value ?? 0) };
+  });
+}
+
 export const levelsModule = {
   id: 'levels',
   name: 'Partner levels',
@@ -58,7 +67,7 @@ export const levelsModule = {
     { key: 'levels.manage', label: 'Change level rules and decide level reviews', group: 'Partners' },
   ]),
   roles: staffRoles({ 'levels.view': ['partner_manager', 'channel_sales', 'finance', 'readonly'], 'levels.manage': ['partner_manager'] }),
-  standing,
+  standing, rules,
   menu: (ctx) => [...staffMenu(ctx, [{ href: '/staff/levels', label: 'Levels', icon: 'tag', group: 'Grow', perm: 'levels.view', order: 31 }]), ...partnerMenu(ctx, [{ href: '/level', label: 'Level', icon: 'tag', group: 'Grow', what: 'level', order: 31 }])],
   tiles: (ctx) => [
     has(ctx.user, 'levels.view') && { href: '/staff/levels', icon: 'star', title: 'Levels', desc: 'Level rules and the yearly review.' },

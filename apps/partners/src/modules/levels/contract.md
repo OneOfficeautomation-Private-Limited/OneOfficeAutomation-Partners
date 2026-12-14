@@ -7,6 +7,7 @@ The rules for each partner level and the yearly review. Tables `levels_rules` (o
 
 - `standing(S, companyId, year?)`: `{ metrics: { certified_people, deals_won, won_value }, suggested }`. The numbers come
   only from `enablement.counts` and `deals.stats`; a module that is off counts as 0.
+- `rules(S)`: `[{ level, label, min_certified, min_deals_won, min_won_value }]`, lowest level first (0 where no rule is set).
 
 ## Uses
 
