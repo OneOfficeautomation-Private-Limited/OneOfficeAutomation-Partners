@@ -23,7 +23,9 @@
         "news.requests": "all",
         "reports.view": "all",
         "certs.view": "all",
-        "demo.view": "all"
+        "demo.view": "all",
+        "renewals.view": "all",
+        "renewals.manage": "all"
       }
     },
     {
@@ -41,7 +43,8 @@
         "incentives.manage": "all",
         "compliance.view": "all",
         "compliance.manage": "all",
-        "reports.view": "all"
+        "reports.view": "all",
+        "renewals.view": "all"
       }
     },
     {
@@ -73,7 +76,9 @@
         "certs.view": "all",
         "certs.manage": "all",
         "demo.view": "all",
-        "demo.decide": "all"
+        "demo.decide": "all",
+        "renewals.view": "all",
+        "renewals.manage": "all"
       }
     },
     {
@@ -93,7 +98,8 @@
         "compliance.view": "all",
         "reports.view": "all",
         "certs.view": "all",
-        "demo.view": "all"
+        "demo.view": "all",
+        "renewals.view": "all"
       }
     },
     {
@@ -131,6 +137,8 @@
         "certs.manage": "all",
         "demo.view": "all",
         "demo.decide": "all",
+        "renewals.view": "all",
+        "renewals.manage": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -321,6 +329,22 @@
     {
       "key": "partners.staff",
       "label": "Works on the partner team (staff pages)",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "renewals.manage",
+      "label": "Look for due renewals now",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "renewals.view",
+      "label": "See the renewals of every partner",
       "group": "Partners",
       "scopes": [
         "all"

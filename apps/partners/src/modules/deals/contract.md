@@ -11,6 +11,8 @@ with a reason, stages (list `deal_stages`, with Other), stage history, reminders
 - `stats(S, companyId?, { since? })`: `{ total, by_status, by_stage, open_value, won_value, won }`.
 - `list(S, companyId?)`: deal rows, newest first.
 - `domainOf(text)`: the domain of a website or e-mail address.
+- `open(S, { companyId, customer, country?, value?, currency?, protectedUntil, notes?, source }, by?)`: an approved deal
+  brought by another module (a renewal); no clash check. Returns the id; sends `deal.approved`.
 
 ## Events it emits
 
