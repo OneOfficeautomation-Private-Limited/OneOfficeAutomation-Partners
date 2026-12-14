@@ -46,7 +46,9 @@
         "compliance.view": "all",
         "compliance.manage": "all",
         "reports.view": "all",
-        "renewals.view": "all"
+        "renewals.view": "all",
+        "funds.view": "all",
+        "funds.decide": "all"
       }
     },
     {
@@ -82,7 +84,9 @@
         "renewals.view": "all",
         "renewals.manage": "all",
         "leads.view": "all",
-        "leads.manage": "all"
+        "leads.manage": "all",
+        "funds.view": "all",
+        "funds.decide": "all"
       }
     },
     {
@@ -104,7 +108,8 @@
         "certs.view": "all",
         "demo.view": "all",
         "renewals.view": "all",
-        "leads.view": "all"
+        "leads.view": "all",
+        "funds.view": "all"
       }
     },
     {
@@ -146,6 +151,8 @@
         "renewals.manage": "all",
         "leads.view": "all",
         "leads.manage": "all",
+        "funds.view": "all",
+        "funds.decide": "all",
         "admin.settings": "all",
         "admin.lists": "all",
         "admin.roles": "all",
@@ -240,6 +247,22 @@
     {
       "key": "enablement.view",
       "label": "See the certificates of every partner",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "funds.decide",
+      "label": "Approve and decline marketing fund requests and claims",
+      "group": "Partners",
+      "scopes": [
+        "all"
+      ]
+    },
+    {
+      "key": "funds.view",
+      "label": "See marketing fund requests and claims of every partner",
       "group": "Partners",
       "scopes": [
         "all"
