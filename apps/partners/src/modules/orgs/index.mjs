@@ -143,7 +143,7 @@ export const orgsModule = {
         const levelHit = (await S.lists.items('partner_levels', { all: true })).find((i) => i.code === lvl || i.label.toLowerCase() === lvl);
         const cc = countryCode(o.country);
         const id = await createCompany(S, {
-          name: o.company, type: t ? (typeHit && typeHit.code !== 'other' ? typeHit.code : 'other') : null, type_other: t && (!typeHit || typeHit.code === 'other') ? t.slice(0, 100) : null,
+          name: o.company ?? o.name, type: t ? (typeHit && typeHit.code !== 'other' ? typeHit.code : 'other') : null, type_other: t && (!typeHit || typeHit.code === 'other') ? t.slice(0, 100) : null,
           level: levelHit?.code, countries: cc ? [cc] : [], website: o.website ?? null, about: o.about ?? null, listed: Number(o.listed ?? 1) === 1,
           status: COM_STATUS[o.status] ?? 'onboarding', com_id: comId,
         }, by);

@@ -19,10 +19,23 @@ export function exportProblem(data) {
 /** sha256 (hex) of the sorted ids, one per line. */
 export const idsChecksum = (ids) => createHash('sha256').update([...ids].map(String).sort().join('\n')).digest('hex');
 
-/** Runs the import. Returns { counts: { orgs, people, deals, applications }, checksum } (ids of the rows now present). */
+/** The export with each list keeping only the first row of every id (later rows with the same id are left out). */
+export function firstRowPerId(data) {
+  const out = { ...data };
+  for (const k of EXPORT_KEYS) {
+    if (!Array.isArray(data[k])) continue;
+    const seen = new Set();
+    out[k] = data[k].filter((row) => !seen.has(String(row.id)) && seen.add(String(row.id)));
+  }
+  return out;
+}
+
+/** Runs the import. Returns { counts: { orgs, people, deals, applications }, checksum } (ids of the rows now present).
+ *  An id that is in a list twice is taken once (the first row wins), so the counts and checksum match what is written. */
 export async function runImport(S, data, by = null) {
   const problem = exportProblem(data);
   if (problem) { const e = new Error(problem); e.status = 422; throw e; }
+  data = firstRowPerId(data);
   const counts = { orgs: 0, people: 0, deals: 0, applications: 0 };
   const present = [];
   for (const m of S.modules) {
