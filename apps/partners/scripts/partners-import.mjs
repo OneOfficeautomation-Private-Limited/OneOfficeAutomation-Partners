@@ -8,6 +8,13 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { exportProblem, runImport } from '../src/lib/importer.mjs';
 
+/** The export file's bytes as JSON: must be UTF-8 (a leading byte-order mark is taken off). */
+export function parseExport(bytes) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw new Error('the file is not UTF-8. Save it as UTF-8 and try again.'); }
+  return JSON.parse(text.replace(/^\uFEFF/, ''));
+}
+
 export async function sendImport(data, { url, key, fetch = globalThis.fetch }) {
   const res = await fetch(`${url.replace(/\/$/, '')}/api/service/import`, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(data), signal: AbortSignal.timeout(300000),
@@ -37,7 +44,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const file = args.find((a) => !a.startsWith('--'));
   if (!file) { console.error('Usage: node scripts/partners-import.mjs <export.json> [--direct]'); process.exit(2); }
   let data;
-  try { data = JSON.parse(await readFile(file, 'utf8')); } catch (e) { console.error(`Cannot read ${file}: ${e.message}`); process.exit(2); }
+  try { data = parseExport(await readFile(file)); } catch (e) { console.error(`Cannot read ${file}: ${e.message}`); process.exit(2); }
   const problem = exportProblem(data);
   if (problem) { console.error(problem); process.exit(2); }
   try {

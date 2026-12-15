@@ -181,7 +181,7 @@ test('running the same file again adds nothing and gives the same counts and che
   });
 });
 
-test('duplicate rows in one file make one row each in the database (the counts still count every row of the file)', async () => {
+test('duplicate rows in one file make one row each in the database, and the counts and checksum take each id once', async () => {
   const { env, dbCfg } = await freshDb();
   const dup = {
     partner_orgs: [{ id: 'org-x', company: 'Xeno' }, { id: 'org-x', company: 'Xeno again' }],
@@ -195,7 +195,8 @@ test('duplicate rows in one file make one row each in the database (the counts s
   };
   const r = await run([await file(dup), '--direct'], env);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /^Imported: 2 orgs, 3 people, 2 deals, 2 applications\.$/m);
+  assert.match(r.stdout, /^Imported: 1 orgs, 2 people, 1 deals, 1 applications\.$/m);
+  assert.equal(checksumOf(r), idsChecksum(['org-x', 'u-x', 'u-y', 'd-x', 'l-x']));
   await inDb(dbCfg, async (db) => {
     assert.deepEqual((await db.all('SELECT name FROM orgs_companies')).map((x) => x.name), ['Xeno'], 'the first row wins');
     assert.deepEqual((await db.all('SELECT com_id FROM team_members')).map((x) => x.com_id), ['u-x']);
@@ -204,17 +205,15 @@ test('duplicate rows in one file make one row each in the database (the counts s
   });
 });
 
-test('files that cannot be read are refused before anything is written: empty, blank, broken, wrong encoding', async () => {
+test('files that cannot be read are refused before anything is written: empty, blank, broken, not UTF-8', async () => {
   const { env, dbCfg } = await freshDb();
   const cases = [
     ['empty', await file('')],
     ['blank', await file('  \n\t ')],
     ['cut off', await file(JSON.stringify(FULL).slice(0, 200))],
     ['trailing comma', await file('{ "partner_orgs": [], }')],
-    // UTF-16 (as some Windows tools save it): the bytes are not JSON in UTF-8
+    // UTF-16 (as some Windows tools save it): not UTF-8
     ['UTF-16', await file(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(JSON.stringify({ partner_orgs: [] }), 'utf16le')]))],
-    // a UTF-8 byte-order mark is not taken off before reading the JSON, so such a file is refused too
-    ['UTF-8 with BOM', await file(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify({ partner_orgs: [] }))]))],
   ];
   for (const [what, p] of cases) {
     const r = await run([p, '--direct'], env);
@@ -226,14 +225,24 @@ test('files that cannot be read are refused before anything is written: empty, b
   if (!mysql) await assert.rejects(import('node:fs/promises').then((fs) => fs.access(dbCfg.file)), /ENOENT/);
 });
 
-test('a file in a single-byte encoding is read as UTF-8: the import works and accents become replacement characters', async () => {
+test('a file in a single-byte encoding (not UTF-8) is refused with what to do, and nothing is written', async () => {
   const { env, dbCfg } = await freshDb();
   const latin1 = Buffer.from(JSON.stringify({ partner_orgs: [{ id: 'org-l', company: 'Société Générale Partners' }] }), 'latin1');
   const r = await run([await file(latin1), '--direct'], env);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /^Cannot read .*: the file is not UTF-8\. Save it as UTF-8 and try again\.$/m);
+  assert.equal(r.stdout, '');
+  if (!mysql) await assert.rejects(import('node:fs/promises').then((fs) => fs.access(dbCfg.file)), /ENOENT/);
+});
+
+test('a UTF-8 file with a byte-order mark is read: the mark is taken off and accents stay as they are', async () => {
+  const { env, dbCfg } = await freshDb();
+  const bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(JSON.stringify({ partner_orgs: [{ id: 'org-b', company: 'Société Générale Partners' }] }))]);
+  const r = await run([await file(bom), '--direct'], env);
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stdout, /^Imported: 1 orgs/m);
-  const name = await inDb(dbCfg, async (db) => (await db.get("SELECT name FROM orgs_companies WHERE com_id = 'org-l'")).name);
-  assert.equal(name, 'Soci�t� G�n�rale Partners');
+  const name = await inDb(dbCfg, async (db) => (await db.get("SELECT name FROM orgs_companies WHERE com_id = 'org-b'")).name);
+  assert.equal(name, 'Société Générale Partners');
 });
 
 test('a file of the wrong shape or with wrong value types is refused with what is wrong, and nothing is written', async () => {
@@ -273,7 +282,7 @@ test('an empty export, and one with other column names than .com uses, imports w
 
   ({ env, dbCfg } = await freshDb());
   const odd = {
-    // "name" instead of .com's "company"; numbers where text is expected; a level and type in other spelling
+    // "name" instead of .com's "company" (taken as the name); numbers where text is expected; a level and type in other spelling
     partner_orgs: [{ id: 101, name: 'Wrong Column Co', country: 'IN', listed: 'no', level: 'NOPE', type: 'RESELLER', created_at: 20250101 }],
     // "mail" instead of "email": the person is left out
     partner_users: [{ id: 'u-odd', org_id: 101, mail: 'odd@odd.example.test' }],
@@ -287,7 +296,7 @@ test('an empty export, and one with other column names than .com uses, imports w
   assert.equal(checksumOf(r), idsChecksum(['101', 'd-num', 'l-odd']));
   await inDb(dbCfg, async (db) => {
     const c = await db.get("SELECT * FROM orgs_companies WHERE com_id = '101'");
-    assert.equal(c.name, 'Unnamed partner', 'without a "company" column the company has no name');
+    assert.equal(c.name, 'Wrong Column Co', 'without a "company" column the "name" column is the name');
     assert.deepEqual(JSON.parse(c.countries), ['IN'], 'a two-letter country code is taken');
     assert.equal(Number(c.listed), 0);
     assert.equal(c.type, 'reseller');
